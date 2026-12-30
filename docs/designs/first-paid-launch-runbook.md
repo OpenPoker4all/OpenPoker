@@ -28,23 +28,24 @@ Recheck these facts immediately before activation. Do not convert global demo ba
    ```dotenv
    GGPOKER_USAGE_BILLING=enforce
    GGPOKER_ORGANIZER_CHIPS=enforce
-   GGPOKER_FUNDING_LINK_900=<verified-$9-link-UUID>
    GGPOKER_FUNDING_LINK_1000=<verified-$10-link-UUID>
+   GGPOKER_FUNDING_LINK_2500=<verified-$25-link-UUID>
+   GGPOKER_FUNDING_LINK_5000=<verified-$50-link-UUID>
    GGPOKER_FUNDING_MERCHANT=<customer-facing merchant name>
    GGPOKER_FUNDING_ACCOUNT=<customer-facing settlement account name>
    GGPOKER_NERVIXPAY_MANUAL_FUNDING=on
    ```
 
-   `GGPOKER_NERVIXPAY_MANUAL_FUNDING` defaults off and exposes links only with usage billing enforced. Automated `checkout_enabled` remains false: it describes automatic settlement, not the manual links.
-6. Verify `/api/marketplace/billing` reports `mode=enforce`, `manual_funding.enabled=true`, the two expected links and `checkout_enabled=false`; verify chip configuration is enforced. Test signed-in desktop/mobile display and no automatic external navigation. Do not create fake live funding or grant complimentary paid balances as a test.
+   `GGPOKER_NERVIXPAY_MANUAL_FUNDING` defaults off and exposes links only with usage billing enforced. An amount without a link is not offered, so leave out one whose link does not exist yet. Automated `checkout_enabled` remains false: it describes automatic settlement, not the manual links.
+6. Verify `/api/marketplace/billing` reports `mode=enforce`, `manual_funding.enabled=true`, the expected links and `checkout_enabled=false`; verify chip configuration is enforced. Test signed-in desktop/mobile display and no automatic external navigation. Do not create fake live funding or grant complimentary paid balances as a test.
 7. The account holder completes one real checkout themselves. An operator verifies it using the procedure below before credit posting. Verify exactly one ledger entry, membership activation only after explicit purchase, and the Organizer grant only once. Record evidence with private customer details omitted from public reports.
 
 ## Receiving and crediting a payment
 
-1. The signed-in user opens a $9 or $10 checkout. The visible reference sent is `openpoker:user:<numeric-user-id>` via the documented `ref` query parameter. OpenPoker does not send their email. A checkout opening, screenshot, return URL, email or browser message is not proof of final payment.
-2. In the merchant's **Payments** ledger, verify the final `paid` order belongs to the exact merchant and one of the two OpenPoker link IDs. Check token/network, exact amount received including matching suffix, transaction, recipient and final status. Resolve underpayments/expired/wrong-network payments with the provider before crediting.
+1. The signed-in user opens a $10, $25 or $50 checkout. The visible reference sent is `openpoker:user:<numeric-user-id>` via the documented `ref` query parameter. OpenPoker does not send their email. A checkout opening, screenshot, return URL, email or browser message is not proof of final payment.
+2. In the merchant's **Payments** ledger, verify the final `paid` order belongs to the exact merchant and one of the OpenPoker link IDs. Check token/network, exact amount received including matching suffix, transaction, recipient and final status. Resolve underpayments/expired/wrong-network payments with the provider before crediting.
 3. Match the account reference and the user's signed-in support request. References are payer-supplied attribution, not authentication; resolve mismatches before posting. Never credit a screenshot-only claim or an unrelated project's order.
-4. Record **900 or 1000 cents**, matching the purchased package. The provider's sub-cent matching suffix is not another credit package. Retain the exact received amount in the payment evidence; escalate any material amount discrepancy instead of rounding an arbitrary transfer into credits.
+4. Record **1000, 2500 or 5000 cents**, matching the purchased package. The provider's sub-cent matching suffix is not another credit package. Retain the exact received amount in the payment evidence; escalate any material amount discrepancy instead of rounding an arbitrary transfer into credits.
 5. Use **Admin → Marketplace → Finance → Organizer service credits** through the existing private admin access. Enter the numeric user ID, package amount, and canonical unique reference `nervixpay:<order-id>`. Verify that the same chain transaction has not funded another order. The reusable `openpoker:user:<id>` is never a funding receipt ID.
 6. Confirm the independent-verification checkbox and post. The server allows a same-user/same-amount receipt retry without granting twice, and rejects conflicting reuse. Check the user's credit history. Funding alone does not activate a membership.
 7. If interrupted after posting, read the ledger before trying again. Reuse the same provider reference, never a newly invented receipt. Escalate an uncertain identity, amount or settlement status without posting.
@@ -61,7 +62,7 @@ Refund decisions are handled through Support; these controls do not promise an a
 
 ## Stop and recover
 
-To stop new funding, set `GGPOKER_NERVIXPAY_MANUAL_FUNDING=off`; this only removes in-app funding links. Already opened reusable provider links remain payable. If payment intake must stop, disable only these two OpenPoker links in NervixPay and reconcile any in-flight orders.
+To stop new funding, set `GGPOKER_NERVIXPAY_MANUAL_FUNDING=off`; this only removes in-app funding links. Already opened reusable provider links remain payable. If payment intake must stop, disable only these OpenPoker links in NervixPay and reconcile any in-flight orders.
 
 Do not turn usage/chip enforcement off on a running paid economy: that changes the meaning of private-game actions. Drain/stop affected games and use the tested financial recovery paths before any mode change. Keep private admin access available for unresolved refund, event and buyback reconciliation.
 

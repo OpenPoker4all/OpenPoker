@@ -74,7 +74,7 @@
   "Setup tariff": "Opłata za utworzenie",
   "Created paused. Next prepaid hour": "Stół wstrzymany. Następna opłacona z góry godzina",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza zatrzymuje odnowienia bez zwrotu. Wznowienie w opłaconym czasie jest bezpłatne.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Bez opłat godzinowych. Zmiana terminu przed startem najpierw używa pozostałych kredytów na opłaty. Anulowanie nie zwraca automatycznie kosztów utworzenia ani zmiany.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Bez opłat godzinowych. Zmiana terminu przed startem najpierw używa pozostałych kredytów na opłaty. Jeśli odwołasz przed startem, opłata za utworzenie wraca jako kredyty.",
   "Creator Studio": "Studio twórcy",
   "Service-credit balance debit now": "Potrzebne kredyty na usługi",
   "Checking your management access…": "Sprawdzanie…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Kredyty usługowe dodajesz przez NervixPay. Człowiek sprawdza każdą płatność, zanim kredyty się pojawią.",
   "Renewal is off until you turn it on.": "Odnawianie jest wyłączone, dopóki go nie włączysz.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Najpierw potwierdzasz każdą opłatę za utworzenie. Opłaty za graczy pobieramy na starcie turnieju, a godziny stołu, gdy stół działa.",
-  "Creation fees are not returned when you cancel a game.": "Opłaty za utworzenie nie są zwracane po odwołaniu gry.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Jeśli odwołasz turniej przed startem, opłata za utworzenie wraca jako kredyty.",
   "Just testing?": "Tylko testujesz?",
   "Host a free Play Money tournament": "Zorganizuj darmowy turniej za wirtualne żetony",
   "Invite players": "Zaproś graczy",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Każdy gracz potrzebuje biletu opłaconego żetonami twojego klubu. Wymagane w turniejach bounty i satelitach.",
   "Final standings": "Końcowa klasyfikacja",
   "Club chips": "Żetony klubu",
-  "in service credits, once your payment is checked": "w kredytach usługowych, po sprawdzeniu płatności"
+  "in service credits, once your payment is checked": "w kredytach usługowych, po sprawdzeniu płatności",
+  "Setup fee returned": "Zwrot opłaty za utworzenie"
 }

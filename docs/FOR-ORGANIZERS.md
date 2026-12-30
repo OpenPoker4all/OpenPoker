@@ -56,6 +56,9 @@ current fee before you confirm. A self-hosted copy has billing switched off by d
 | Spin & Go lobby | $3 to set up |
 | Reschedule a tournament or Spin & Go | $1 |
 
+If you cancel a tournament before it starts, or it is cancelled because too few players joined, the
+setup fee you paid comes back as credits. The reschedule fee does not.
+
 The hourly fee falls as your club's lifetime table-hours grow. Two tables running for one hour
 count as two table-hours.
 

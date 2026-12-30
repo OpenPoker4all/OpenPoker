@@ -5,7 +5,7 @@ export const creditEntryNames: Record<string,string> = {
   house_credit_reversed:'Entry bonus returned after a refund',
   coupon_credit:'Coupon redeemed', credit_topup:'Credits added',
   credit_refund_reserved:'Refund reserved', credit_refund_cancelled:'Refund cancelled',
-  squeeze_3d:'3D Squeeze', setup:'Game setup', cash_hour:'Table hosting',
+  squeeze_3d:'3D Squeeze', setup:'Game setup', setup_refund:'Setup fee returned', cash_hour:'Table hosting',
   table_edit:'Table changes', reschedule:'Schedule change', tournament_entrants:'Tournament entries', chip_pack:'Club chips',
 };
 

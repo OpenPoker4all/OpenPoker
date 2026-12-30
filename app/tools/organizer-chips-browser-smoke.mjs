@@ -45,7 +45,7 @@ async function pageFor(token) {
 }
 try {
   await fs.mkdir(artifacts, { recursive: true });
-  srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_900: '00000000-0000-4000-8000-000000000009', GGPOKER_FUNDING_LINK_1000: '00000000-0000-4000-8000-000000000010', GGPOKER_FUNDING_MERCHANT: 'Fixture merchant', GGPOKER_FUNDING_ACCOUNT: 'Fixture account' } });
+  srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce', GGPOKER_ORGANIZER_CHIPS: 'enforce', GGPOKER_NERVIXPAY_MANUAL_FUNDING: 'on', GGPOKER_FUNDING_LINK_1000: '00000000-0000-4000-8000-000000000010', GGPOKER_FUNDING_LINK_2500: '00000000-0000-4000-8000-000000000025', GGPOKER_FUNDING_LINK_5000: '00000000-0000-4000-8000-000000000050', GGPOKER_FUNDING_MERCHANT: 'Fixture merchant', GGPOKER_FUNDING_ACCOUNT: 'Fixture account' } });
   const admin = await srv.login('admin', 'admin123');
   const owner = await post('/api/auth/register', null, { login: 'chips_browser_owner', nick: 'ChipBrowserOwner', password: 'browser-chip-password' });
   const recipient = await post('/api/auth/register', null, { login: 'chips_browser_player', nick: 'ChipBrowserPlayer', password: 'browser-chip-password' });
@@ -58,11 +58,11 @@ try {
   await ownerPage.waitForSelector(funding);
   assert.deepEqual(await ownerPage.evaluate(() => window.__externalCheckoutAttempts), [], 'Funding UI navigated before an explicit click.');
   const fundingButtons = await ownerPage.$$(`${funding} button`);
-  assert.equal(fundingButtons.length, 2);
+  assert.equal(fundingButtons.length, 3);
   await fundingButtons[0].click();
   const checkoutAttempt = await ownerPage.evaluate(() => window.__externalCheckoutAttempts[0]);
   const checkoutUrl = new URL(checkoutAttempt.url);
-  assert.equal(checkoutUrl.origin + checkoutUrl.pathname, 'https://nervixpay.live/l/00000000-0000-4000-8000-000000000009');
+  assert.equal(checkoutUrl.origin + checkoutUrl.pathname, 'https://nervixpay.live/l/00000000-0000-4000-8000-000000000010');
   assert.equal(checkoutUrl.searchParams.get('ref'), `openpoker:user:${owner.user.id}`);
   assert.equal(checkoutUrl.searchParams.has('reference'), false);
   assert.equal(checkoutAttempt.target, '_blank');

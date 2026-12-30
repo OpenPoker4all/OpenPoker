@@ -220,14 +220,13 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
                   <span>Settlement account display</span>
                   <input value={cfg.nervixpay_funding_account} placeholder="Treasury wallet / account" onChange={(e) => setCfg({ ...cfg, nervixpay_funding_account: e.target.value })} />
                 </label>
-                <label className="own-field">
-                  <span>$9 Organizer link ID (UUID)</span>
-                  <input value={cfg.nervixpay_funding_link_900} placeholder="NervixPay payment link UUID" onChange={(e) => setCfg({ ...cfg, nervixpay_funding_link_900: e.target.value })} />
-                </label>
-                <label className="own-field">
-                  <span>$10 Service credit link ID (UUID)</span>
-                  <input value={cfg.nervixpay_funding_link_1000} placeholder="NervixPay payment link UUID" onChange={(e) => setCfg({ ...cfg, nervixpay_funding_link_1000: e.target.value })} />
-                </label>
+                {([1000, 2500, 5000] as const).map((cents) => {
+                  const key = `nervixpay_funding_link_${cents}` as const;
+                  return <label key={key} className="own-field">
+                    <span>{`$${cents / 100} Service credit link ID (UUID)`}</span>
+                    <input value={cfg[key]} placeholder="Leave empty to hide this amount" onChange={(e) => setCfg({ ...cfg, [key]: e.target.value })} />
+                  </label>;
+                })}
               </div>
 
               <div className="own-actions">

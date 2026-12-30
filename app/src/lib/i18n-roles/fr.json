@@ -74,7 +74,7 @@
   "Setup tariff": "Frais de création",
   "Created paused. Next prepaid hour": "Table en pause. Prochaine heure prépayée",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "La pause arrête le renouvellement sans remboursement. Reprise gratuite sur la période prépayée.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Aucun tarif horaire. Avant le départ, le report utilise d’abord les crédits de frais restants. Annuler ne rembourse pas automatiquement création ou report.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Aucun tarif horaire. Avant le départ, le report utilise d’abord les crédits de frais restants. Si vous annulez avant le départ, les frais de création reviennent en crédits.",
   "Creator Studio": "Studio de création",
   "Service-credit balance debit now": "Crédits de service requis",
   "Checking your management access…": "Vérification…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Vous ajoutez des crédits de service via NervixPay. Une personne vérifie chaque paiement avant que les crédits apparaissent.",
   "Renewal is off until you turn it on.": "Le renouvellement est désactivé tant que vous ne l'activez pas.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Vous confirmez d'abord chaque frais de création. Les frais par joueur sont prélevés au début du tournoi, et les heures de table tant qu'une table tourne.",
-  "Creation fees are not returned when you cancel a game.": "Les frais de création ne sont pas remboursés si vous annulez une partie.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Si vous annulez un tournoi avant son départ, les frais de création reviennent en crédits.",
   "Just testing?": "Juste un essai ?",
   "Host a free Play Money tournament": "Organiser un tournoi gratuit en argent fictif",
   "Invite players": "Inviter des joueurs",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Chaque joueur a besoin d'un ticket payé avec les jetons de votre club. Nécessaire pour les bounties et les satellites.",
   "Final standings": "Classement final",
   "Club chips": "Jetons du club",
-  "in service credits, once your payment is checked": "en crédits de service, une fois votre paiement vérifié"
+  "in service credits, once your payment is checked": "en crédits de service, une fois votre paiement vérifié",
+  "Setup fee returned": "Frais de création rendus"
 }

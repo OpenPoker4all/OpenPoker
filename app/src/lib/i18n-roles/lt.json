@@ -74,7 +74,7 @@
   "Setup tariff": "Sukūrimo mokestis",
   "Created paused. Next prepaid hour": "Pradžioje pristabdyta. Kita iš anksto apmokėta valanda",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauzė sustabdo pratęsimą negrąžinant lėšų. Apmokėtu laiku tęskite nemokamai.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Valandinio mokesčio nėra. Keičiant laiką iki pradžios pirmiausia naudojami likę mokesčių kreditai. Atšaukus sukūrimo ar keitimo mokesčiai automatiškai negrąžinami.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Valandinio mokesčio nėra. Keičiant laiką iki pradžios pirmiausia naudojami likę mokesčių kreditai. Jei atšauki iki pradžios, sukūrimo mokestis grąžinamas kreditais.",
   "Creator Studio": "Kūrėjo studija",
   "Service-credit balance debit now": "Reikalingi paslaugų kreditai",
   "Checking your management access…": "Tikrinama…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Paslaugų kreditus papildai per NervixPay. Žmogus patikrina kiekvieną mokėjimą, prieš kreditams pasirodant.",
   "Renewal is off until you turn it on.": "Atnaujinimas išjungtas, kol jo neįjungsi.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Pirmiausia patvirtini kiekvieną sukūrimo mokestį. Žaidėjų mokesčiai nuskaitomi prasidėjus turnyrui, o stalo valandos, kol stalas veikia.",
-  "Creation fees are not returned when you cancel a game.": "Sukūrimo mokesčiai negrąžinami, jei atšauki žaidimą.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Jei atšauki turnyrą iki pradžios, sukūrimo mokestis grąžinamas kreditais.",
   "Just testing?": "Tik bandai?",
   "Host a free Play Money tournament": "Surenk nemokamą turnyrą iš žaidimo pinigų",
   "Invite players": "Pakviesti žaidėjus",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Kiekvienam žaidėjui reikia bilieto, apmokėto tavo klubo žetonais. Reikalinga bounty ir satelitiniams turnyrams.",
   "Final standings": "Galutiniai rezultatai",
   "Club chips": "Klubo žetonai",
-  "in service credits, once your payment is checked": "paslaugų kreditais, kai mokėjimas patikrintas"
+  "in service credits, once your payment is checked": "paslaugų kreditais, kai mokėjimas patikrintas",
+  "Setup fee returned": "Sukūrimo mokestis grąžintas"
 }

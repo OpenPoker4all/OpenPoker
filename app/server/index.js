@@ -1329,7 +1329,7 @@ if (usageBilling) {
   setInterval(renewOrganizerMemberships, 30000).unref();
 }
 organizerChips.releaseDueGrants();
-const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips });
+const organizerChipEvents = createOrganizerChipEvents({ db, clubAccess: clubAccessSql, chips: organizerChips, onCancelled: ({ organizerId, tournamentId }) => organizerBilling.refundTournamentSetup({ userId: organizerId, tournamentId }) });
 const organizerChipSpin = createOrganizerChipSpin({ db, chips: organizerChips });
 const organizerSpinTickets = createOrganizerSpinTickets({ db, chips: organizerChips });
 organizerChipSpin.recoverRounds();
@@ -3295,6 +3295,11 @@ function overTableLimitIds(t) {
     && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, r.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES).map(r => r.id));
 }
 
+/** The organizer of an event that never started gets its setup fee back. Safe to repeat. */
+function refundSetupFee(t) {
+  if (t.owner_id) organizerBilling.refundTournamentSetup({ userId: t.owner_id, tournamentId: t.id });
+}
+
 /** Cancel an unstarted Cash Chip event and return every ticket's chips to its holder. */
 function cancelChipTournament(t, action, detail) {
   organizerChipEvents.cancelEvent({ organizerId: t.owner_id, tournamentId: t.id }, { action, detail });
@@ -3317,6 +3322,7 @@ function cancelUnderfilledTournament(t, now = Date.now()) {
       ? db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(nextDailyStart(t.start_at, now), t.id)
       : db.prepare("UPDATE tournaments SET status='cancelled' WHERE id=? AND status='registering'").run(t.id);
     closed = moved.changes > 0;
+    if (closed && !house) refundSetupFee(t);
     return closed;
   };
   const refunded = refundUnderfilledTournament(t, close);
@@ -4480,7 +4486,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
       if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
-      else refundCancelledTournament(t, `Cancelled ${t.name}`);
+      else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
       disposeTournamentRoom(id, { force: true });
       if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
         db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
@@ -5160,6 +5166,7 @@ const server = http.createServer(async (req, res) => {
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
+          if (!running) refundSetupFee(t);
           db.prepare("UPDATE tournaments SET status='completed', enabled=0 WHERE id=?").run(id);
         },
       });
@@ -7615,7 +7622,10 @@ function sweepScheduledEvent(t, now) {
     // change would leave their chips in ticket:<id> with no way back.
     if (t.chip_economy) {
       try { cancelUnderfilledTournament(t, now); } catch (error) { console.error('stale Cash Chip event not cancelled', t.id, error); }
-    } else db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+    } else {
+      const closed = db.prepare("UPDATE tournaments SET enabled=0,status='cancelled' WHERE id=? AND status='registering' AND entrants=0").run(t.id);
+      if (closed.changes) refundSetupFee(t);
+    }
     return;
   }
   const start = Date.parse(t.start_at);

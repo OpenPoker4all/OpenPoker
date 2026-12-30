@@ -74,7 +74,7 @@
   "Setup tariff": "Naknada za kreiranje",
   "Created paused. Next prepaid hour": "Sto počinje na pauzi. Sljedeći unaprijed plaćeni sat",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza zaustavlja obnovu bez povrata. Nastavak je besplatan u plaćenom periodu.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Bez satnice. Promjena prije početka prvo koristi preostale kredite za naknade. Otkazivanje ne vraća automatski naknade za kreiranje ili promjenu.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Bez satnice. Promjena prije početka prvo koristi preostale kredite za naknade. Ako otkažeš prije početka, naknada za kreiranje vraća se kao krediti.",
   "Creator Studio": "Studio kreatora",
   "Service-credit balance debit now": "Potrebni krediti za usluge",
   "Checking your management access…": "Provjera…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Servisne kredite dodaješ putem NervixPay. Osoba provjerava svaku uplatu prije nego što se krediti pojave.",
   "Renewal is off until you turn it on.": "Obnavljanje je isključeno dok ga ne uključiš.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Prvo potvrđuješ svaku naknadu za pravljenje. Naknade po igraču naplaćuju se na početku turnira, a sati stola dok sto radi.",
-  "Creation fees are not returned when you cancel a game.": "Naknade za pravljenje se ne vraćaju kad otkažeš igru.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Ako otkažeš turnir prije početka, naknada za kreiranje vraća se kao krediti.",
   "Just testing?": "Samo isprobavaš?",
   "Host a free Play Money tournament": "Organizuj besplatan turnir za virtuelni novac",
   "Invite players": "Pozovi igrače",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Svakom igraču treba karta plaćena žetonima tvog kluba. Potrebno za bounty i satelite.",
   "Final standings": "Konačni poredak",
   "Club chips": "Klupski žetoni",
-  "in service credits, once your payment is checked": "u servisnim kreditima, kad se uplata provjeri"
+  "in service credits, once your payment is checked": "u servisnim kreditima, kad se uplata provjeri",
+  "Setup fee returned": "Naknada za kreiranje vraćena"
 }

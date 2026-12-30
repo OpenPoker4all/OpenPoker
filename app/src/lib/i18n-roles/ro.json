@@ -74,7 +74,7 @@
   "Setup tariff": "Taxă de configurare",
   "Created paused. Next prepaid hour": "Masa pornește în pauză. Următoarea oră preplătită",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauza oprește reînnoirile fără rambursarea timpului plătit. Reluarea în acest interval este gratuită.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Fără taxă orară. Reprogramarea înainte de start folosește mai întâi creditele pentru taxe rămase. Anularea nu rambursează automat configurarea sau reprogramarea.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Fără taxă orară. Reprogramarea înainte de start folosește mai întâi creditele de taxă rămase. Dacă anulezi înainte de start, taxa de creare revine sub formă de credite.",
   "Creator Studio": "Studioul creatorului",
   "Service-credit balance debit now": "Credite de servicii necesare",
   "Checking your management access…": "Se verifică…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Adaugi credite de serviciu prin NervixPay. O persoană verifică fiecare plată înainte ca acestea să apară.",
   "Renewal is off until you turn it on.": "Reînnoirea este oprită până când o pornești tu.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Confirmi mai întâi fiecare taxă de creare. Taxele pe jucător se percep la startul turneului, iar orele de masă cât timp masa este activă.",
-  "Creation fees are not returned when you cancel a game.": "Taxele de creare nu se returnează dacă anulezi un joc.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Dacă anulezi un turneu înainte să înceapă, taxa de creare revine sub formă de credite.",
   "Just testing?": "Vrei doar să testezi?",
   "Host a free Play Money tournament": "Găzduiește un turneu cu jetoane gratuite",
   "Invite players": "Invită jucători",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Fiecare jucător are nevoie de un bilet plătit cu jetoanele clubului. Necesar pentru bounty și sateliți.",
   "Final standings": "Clasament final",
   "Club chips": "Jetoanele clubului",
-  "in service credits, once your payment is checked": "în credite de serviciu, după verificarea plății"
+  "in service credits, once your payment is checked": "în credite de serviciu, după verificarea plății",
+  "Setup fee returned": "Taxă de creare returnată"
 }

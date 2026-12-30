@@ -55,7 +55,7 @@ export function serviceOnlyCents(db,id) {
   let running = db.prepare(`SELECT balance_cents - COALESCE(
     (SELECT SUM(amount_cents) FROM organizer_billing_ledger WHERE user_id=?),0
   ) AS opening FROM organizer_billing_accounts WHERE user_id=?`).get(id,id)?.opening ?? 0;
-  const held = new Map();
+  const held = new Map(), spentOnSetup = new Map();
   const rows = db.prepare('SELECT kind,amount_cents,reference FROM organizer_billing_ledger WHERE user_id=? ORDER BY id');
   for (const {kind,amount_cents,reference} of rows.iterate(id)) {
     running += amount_cents;
@@ -66,8 +66,15 @@ export function serviceOnlyCents(db,id) {
       const reserve = reference.replace(/:cancel$/,':reserve');
       restricted += held.get(reserve) ?? 0;
       held.delete(reserve);
-    } else if (amount_cents < 0 && kind !== 'chip_pack')
+    } else if (kind === 'setup_refund') {
+      // Granted credits that paid a fee come back as granted credits: a cancelled event must not
+      // turn a coupon into money that can be refunded.
+      restricted += spentOnSetup.get(reference.replace(/^refund:/,'')) ?? 0;
+    } else if (amount_cents < 0 && kind !== 'chip_pack') {
+      const before = restricted;
       restricted = Math.max(0,restricted + amount_cents);
+      if (kind === 'setup') spentOnSetup.set(reference, before - restricted);
+    }
     restricted = Math.min(restricted,Math.max(0,running));
   }
   return restricted;
@@ -459,6 +466,25 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
       return record(userId, k, action, details, { id: result.id });
     });
   }
+  /**
+   * A tournament cancelled before it started costs its organizer nothing to have created: the setup fee
+   * goes back once, to the balances it was taken from. Returns the cents given back.
+   */
+  function refundTournamentSetup({ userId, tournamentId }) {
+    return transaction(db, () => {
+      const paid = db.prepare(`SELECT reference,amount_cents,metadata FROM organizer_billing_ledger
+        WHERE user_id=? AND kind='setup' AND resource_id=? AND json_extract(metadata,'$.kind')='tournament'`).get(uid(userId), tournamentId);
+      if (!paid) return 0;
+      const reference = `refund:${paid.reference}`;
+      if (db.prepare('SELECT 1 FROM organizer_billing_ledger WHERE reference=?').get(reference)) return 0;
+      const allowance = JSON.parse(paid.metadata).fee_credit_cents || 0, credits = -paid.amount_cents;
+      if (!allowance && !credits) return 0; // a free week or owner access: nothing was paid
+      if (allowance) feeMovement(userId, reference, allowance);
+      db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(credits, userId);
+      journal(userId, 'setup_refund', credits, reference, tournamentId, { kind: 'tournament', ...(allowance ? { fee_credit_cents: allowance } : {}) });
+      return allowance + credits;
+    });
+  }
   function cashSession(userId, tableId) {
     uid(userId);
     return db.prepare('SELECT * FROM organizer_cash_sessions WHERE user_id=? AND table_id=?').get(userId, tableId) || null;
@@ -754,5 +780,5 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     user(id);
     return db.prepare('SELECT * FROM organizer_billing_ledger WHERE user_id=? ORDER BY id DESC LIMIT 100').all(id);
   }
-  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, entrantFeeOutlook, freeWeekOffer, stopCash, tickCash, canDeal, reschedule, history };
+  return { startFreeWeek, grantHouse, reverseHouse, welcome, claimWelcome, createPromo, listPromos, claimPromo, stopPromo, wallet, redeemCredit, membershipActive: (id, role) => access(id, role).active, grantEntryFeeCredit, reverseEntryFeeCredit, refundTournamentSetup, mode, tariffs: ORGANIZER_TARIFFS, ecosystemTariffs: ECOSYSTEM_TARIFFS, account, credit, reserveCreditRefund, markCreditRefundPaid, cancelCreditRefund, getCreditRefund, listCreditRefunds, setAutoRenew, renewDue, subscribe, squeeze3dAccount, purchaseSqueeze3d, requireMembership, setup, replay, replayTableEdit, cashSession, startCash, canStartCashOnFirstDeal, startCashOnFirstDeal, editCashTable, chargeTournamentEntrants, chargeTournamentEntry, entrantFeeOutlook, freeWeekOffer, stopCash, tickCash, canDeal, reschedule, history };
 }

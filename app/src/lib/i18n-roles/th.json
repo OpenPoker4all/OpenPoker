@@ -74,7 +74,7 @@
   "Setup tariff": "ค่าตั้งค่า",
   "Created paused. Next prepaid hour": "เริ่มแบบหยุดชั่วคราว ชั่วโมงถัดไปที่จ่ายล่วงหน้า",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "หยุดชั่วคราวเพื่อหยุดต่ออายุโดยไม่คืนเงิน กลับมาเล่นฟรีในเวลาที่ชำระแล้ว",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "ไม่มีค่ารายชั่วโมง การเลื่อนก่อนเริ่มใช้เครดิตค่าธรรมเนียมที่เหลือก่อน การยกเลิกไม่คืนค่าตั้งค่าหรือเลื่อนเวลาอัตโนมัติ",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "ไม่มีค่ารายชั่วโมง การเลื่อนเวลาก่อนเริ่มจะใช้เครดิตค่าธรรมเนียมที่เหลือก่อน หากยกเลิกก่อนเริ่ม ค่าสร้างจะคืนมาเป็นเครดิต",
   "Creator Studio": "สตูดิโอผู้สร้าง",
   "Service-credit balance debit now": "เครดิตบริการที่ต้องใช้",
   "Checking your management access…": "กำลังตรวจสอบ…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "คุณเติมเครดิตบริการผ่าน NervixPay เจ้าหน้าที่ตรวจทุกการชำระเงินก่อนที่เครดิตจะปรากฏ",
   "Renewal is off until you turn it on.": "การต่ออายุปิดอยู่จนกว่าคุณจะเปิด",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "คุณยืนยันค่าสร้างทุกครั้งก่อน ค่าผู้เล่นจะคิดเมื่อทัวร์นาเมนต์เริ่ม และชั่วโมงโต๊ะจะคิดขณะโต๊ะเปิดอยู่",
-  "Creation fees are not returned when you cancel a game.": "ค่าสร้างจะไม่คืนเมื่อคุณยกเลิกเกม",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "หากคุณยกเลิกทัวร์นาเมนต์ก่อนเริ่ม ค่าสร้างจะคืนมาเป็นเครดิต",
   "Just testing?": "แค่ลองดู?",
   "Host a free Play Money tournament": "จัดทัวร์นาเมนต์เงินสมมติฟรี",
   "Invite players": "เชิญผู้เล่น",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "ผู้เล่นแต่ละคนต้องมีตั๋วที่จ่ายด้วยชิปของคลับคุณ จำเป็นสำหรับบาวน์ตี้และแซทเทลไลต์",
   "Final standings": "อันดับสุดท้าย",
   "Club chips": "ชิปของคลับ",
-  "in service credits, once your payment is checked": "เป็นเครดิตบริการ เมื่อตรวจการชำระเงินแล้ว"
+  "in service credits, once your payment is checked": "เป็นเครดิตบริการ เมื่อตรวจการชำระเงินแล้ว",
+  "Setup fee returned": "คืนค่าสร้างแล้ว"
 }

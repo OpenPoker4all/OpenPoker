@@ -74,7 +74,7 @@
   "Setup tariff": "Плата за створення",
   "Created paused. Next prepaid hour": "Стіл на паузі. Наступна передплачена година",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Пауза зупиняє поновлення без повернення коштів. В оплачений період відновлення безкоштовне.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Без погодинної оплати. Перенесення до початку спершу використовує залишок кредитів для зборів. Скасування не повертає автоматично плату за створення чи перенесення.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Без погодинної оплати. Перенесення до початку спершу використовує залишок кредитів на збори. Якщо скасувати до початку, плата за створення повернеться кредитами.",
   "Creator Studio": "Студія автора",
   "Service-credit balance debit now": "Потрібно сервісних кредитів",
   "Checking your management access…": "Перевірка…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Сервісні кредити поповнюються через NervixPay. Людина перевіряє кожен платіж, перш ніж кредити з'являться.",
   "Renewal is off until you turn it on.": "Поновлення вимкнене, доки ви його не ввімкнете.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Спершу ви підтверджуєте кожен збір за створення. Збір за гравців списується на старті турніру, а години столу, поки стіл працює.",
-  "Creation fees are not returned when you cancel a game.": "Збір за створення не повертається, якщо ви скасуєте гру.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Якщо скасувати турнір до початку, плата за створення повернеться кредитами.",
   "Just testing?": "Просто пробуєте?",
   "Host a free Play Money tournament": "Проведіть безкоштовний турнір на віртуальні фішки",
   "Invite players": "Запросити гравців",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Кожному гравцю потрібен квиток, оплачений фішками вашого клубу. Потрібно для баунті та сателітів.",
   "Final standings": "Підсумкова таблиця",
   "Club chips": "Клубні фішки",
-  "in service credits, once your payment is checked": "у сервісних кредитах, після перевірки платежу"
+  "in service credits, once your payment is checked": "у сервісних кредитах, після перевірки платежу",
+  "Setup fee returned": "Плату за створення повернено"
 }

@@ -74,7 +74,7 @@
   "Setup tariff": "Instelkosten",
   "Created paused. Next prepaid hour": "Start gepauzeerd. Volgend vooruitbetaald uur",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Pauzeren stopt verlenging zonder teruggave. Hervatten is gratis binnen de betaalde tijd.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Geen uurkosten. Verplaatsen voor aanvang gebruikt eerst resterend kostentegoed. Annulering vergoedt instellen of verplaatsen niet automatisch.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Geen uurkosten. Verplaatsen voor aanvang gebruikt eerst resterend kostentegoed. Annuleer je voor aanvang, dan krijg je de aanmaakkosten terug als tegoed.",
   "Creator Studio": "Makersstudio",
   "Service-credit balance debit now": "Benodigd dienstentegoed",
   "Checking your management access…": "Controleren…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Je voegt servicetegoed toe via NervixPay. Een persoon controleert elke betaling voordat het tegoed verschijnt.",
   "Renewal is off until you turn it on.": "Verlenging staat uit totdat je die aanzet.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Je bevestigt eerst alle aanmaakkosten. Spelerskosten worden bij de start van een toernooi in rekening gebracht, en tafeluren zolang een tafel loopt.",
-  "Creation fees are not returned when you cancel a game.": "Aanmaakkosten krijg je niet terug als je een spel annuleert.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Annuleer je een toernooi voor de start, dan krijg je de aanmaakkosten terug als tegoed.",
   "Just testing?": "Alleen even testen?",
   "Host a free Play Money tournament": "Organiseer een gratis toernooi met speelgeld",
   "Invite players": "Spelers uitnodigen",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Elke speler heeft een ticket nodig dat met jouw clubchips is betaald. Nodig voor bounty's en satellites.",
   "Final standings": "Eindstand",
   "Club chips": "Clubchips",
-  "in service credits, once your payment is checked": "aan servicetegoed, zodra je betaling is gecontroleerd"
+  "in service credits, once your payment is checked": "aan servicetegoed, zodra je betaling is gecontroleerd",
+  "Setup fee returned": "Aanmaakkosten teruggegeven"
 }

@@ -73,7 +73,7 @@ export function OrganizerOffer() {
         <li>You add service credits through NervixPay. A person checks each payment before the credits appear.</li>
         <li>Renewal is off until you turn it on.</li>
         <li>You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.</li>
-        <li>Creation fees are not returned when you cancel a game.</li>
+        <li>Cancel a tournament before it starts and its creation fee comes back as credits.</li>
       </ul>
       <p>Just testing? <a href="#/?host=tournament">Host a free Play Money tournament</a></p>
     </section>}

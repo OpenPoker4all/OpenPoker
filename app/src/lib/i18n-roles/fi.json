@@ -74,7 +74,7 @@
   "Setup tariff": "Perustamismaksu",
   "Created paused. Next prepaid hour": "Aluksi tauolla. Seuraava ennakkoon maksettu tunti",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "Tauko estää uusimisen ilman hyvitystä. Jatkaminen maksetulla ajalla on maksutonta.",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "Ei tuntimaksua. Siirto ennen aloitusta käyttää ensin jäljellä olevat maksuhyvitykset. Peruutus ei automaattisesti hyvitä perustamista tai siirtoa.",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "Ei tuntimaksua. Siirto ennen aloitusta käyttää ensin jäljellä olevat maksukrediitit. Jos perut ennen aloitusta, luontimaksu palautuu krediitteinä.",
   "Creator Studio": "Tekijästudio",
   "Service-credit balance debit now": "Tarvittavat palvelukrediitit",
   "Checking your management access…": "Tarkistetaan…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "Lisäät palvelukrediittejä NervixPayn kautta. Ihminen tarkistaa jokaisen maksun ennen kuin krediitit näkyvät.",
   "Renewal is off until you turn it on.": "Uusiminen on pois päältä, kunnes otat sen käyttöön.",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "Vahvistat ensin jokaisen luontimaksun. Pelaajamaksut veloitetaan turnauksen alkaessa ja pöytätunnit pöydän ollessa käynnissä.",
-  "Creation fees are not returned when you cancel a game.": "Luontimaksuja ei palauteta, jos perut pelin.",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "Jos perut turnauksen ennen sen alkua, luontimaksu palautuu krediitteinä.",
   "Just testing?": "Haluatko vain kokeilla?",
   "Host a free Play Money tournament": "Järjestä ilmainen leikkirahaturnaus",
   "Invite players": "Kutsu pelaajia",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "Jokainen pelaaja tarvitsee lipun, joka maksetaan kerhosi pelimerkeillä. Tarvitaan bounty- ja satelliittiturnauksiin.",
   "Final standings": "Lopputulokset",
   "Club chips": "Kerhon pelimerkit",
-  "in service credits, once your payment is checked": "palvelukrediitteinä, kun maksusi on tarkistettu"
+  "in service credits, once your payment is checked": "palvelukrediitteinä, kun maksusi on tarkistettu",
+  "Setup fee returned": "Luontimaksu palautettu"
 }

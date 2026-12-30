@@ -74,7 +74,7 @@
   "Setup tariff": "建立費用",
   "Created paused. Next prepaid hour": "建立後暫停。下一預付小時",
   "Pausing stops future renewals but does not refund prepaid time. Resume free during that time.": "暫停會停止續費，不退還已付費用。已付時段內可免費恢復。",
-  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancellation does not automatically refund setup or rescheduling.": "無小時費。開始前改期優先使用剩餘費用折抵額度。取消不會自動退還建立費或改期費。",
+  "No hourly charge. Rescheduling before start uses remaining fee credits first. Cancel before the start and the setup fee comes back as credits.": "無小時費。開始前改期優先使用剩餘費用折抵額度。在開始前取消，建立費會以點數形式退回。",
   "Creator Studio": "創作者工作室",
   "Service-credit balance debit now": "所需服務點數",
   "Checking your management access…": "正在檢查…",
@@ -132,7 +132,7 @@
   "You add service credits through NervixPay. A person checks each payment before the credits appear.": "你透過 NervixPay 加入服務額度。每筆付款都由人工核對，之後額度才會顯示。",
   "Renewal is off until you turn it on.": "續訂預設關閉，直到你開啟。",
   "You confirm each creation fee first. Player fees are charged when a tournament starts, and table hours while a table runs.": "每筆建立費都會先由你確認。玩家費用在錦標賽開始時收取，牌桌時數在牌桌運作期間收取。",
-  "Creation fees are not returned when you cancel a game.": "取消牌局時不退還建立費。",
+  "Cancel a tournament before it starts and its creation fee comes back as credits.": "在錦標賽開始前取消，建立費會以點數形式退回。",
   "Just testing?": "只是試試？",
   "Host a free Play Money tournament": "舉辦免費的虛擬籌碼錦標賽",
   "Invite players": "邀請玩家",
@@ -144,5 +144,6 @@
   "Each player needs a ticket paid with your club chips. Needed for bounties and satellites.": "每位玩家都需要一張用你俱樂部籌碼支付的門票。賞金賽和衛星賽必須使用。",
   "Final standings": "最終排名",
   "Club chips": "俱樂部籌碼",
-  "in service credits, once your payment is checked": "服務額度，付款核對後入帳"
+  "in service credits, once your payment is checked": "服務額度，付款核對後入帳",
+  "Setup fee returned": "建立費已退回"
 }
