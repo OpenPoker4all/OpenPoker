@@ -30,6 +30,15 @@
 - **A short stack gets one clear Max button** instead of three bet shortcuts that all meant all-in.
 - **The open chat stays off the board** on the smallest phones, and a neighbour's bet no longer covers your hand's name.
 
+## A Mac app for players
+
+- **A download made for players.** The new Mac app opens the live site directly, on Apple silicon and Intel. It
+  carries no game server or demo accounts and cannot use the camera, microphone or location.
+- **It keeps itself up to date.** A new version downloads in the background. Press Update, or it installs the next time
+  you open the app. It never interrupts a hand.
+- **No more blank window.** Without a connection the app says so, keeps trying and opens by itself.
+- **Operators can build their own** with their name, site and certificate. See `desktop/README.md`.
+
 ## Safer table links
 
 - **Opening a table link never spends your chips.** A link or bookmark now shows the table first; you choose when to

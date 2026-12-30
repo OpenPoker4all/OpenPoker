@@ -1,0 +1,10 @@
+{
+  "name": "OpenPlayers",
+  "bundleId": "live.openplayers.desktop",
+  "serverUrl": "https://openplayers.live",
+  "sourceRepository": "https://github.com/OpenPoker4all/OpenPoker",
+  "updateFeed": "https://raw.githubusercontent.com/OpenPoker4all/OpenPoker/main/desktop/updates/mac.json",
+  "icon": "../research/brand/AppIcon.icns",
+  "signingIdentity": "Developer ID Application: Dan Semenescu (3RUJZ24Y76)",
+  "teamId": "3RUJZ24Y76"
+}
