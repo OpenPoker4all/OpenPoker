@@ -65,3 +65,15 @@
   .login2-splash .login2-splash-join { color: #fff; font-weight: 700; text-shadow: 0 1px 8px #12061a, 0 0 3px #12061a; }
   .login2-splash .network-links :is(a, button) { text-shadow: 0 1px 8px #12061a, 0 0 3px #12061a; }
 }
+/* A table with only bots waits for a person: two face-down cards and one line where the pot will be. */
+.deal-invite {
+  display: grid; justify-items: center; gap: 10px; width: max-content; max-width: min(230px, 52vw); padding: 14px 18px; border-radius: 16px;
+  background: rgba(4, 22, 10, .62); color: #fff3d6; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center;
+}
+.deal-invite-cards { display: flex; }
+.deal-invite-cards i {
+  width: 30px; height: 42px; border-radius: 5px; border: 2px solid #f6e7c0; transform: rotate(-8deg);
+  background: repeating-linear-gradient(45deg, #9d1a28 0 4px, #7d101d 4px 8px); box-shadow: 0 4px 10px rgba(0, 0, 0, .4);
+}
+.deal-invite-cards i + i { margin-left: -10px; transform: rotate(8deg); }
+@media (max-width: 760px) { .deal-invite { max-width: 42vw; padding: 10px 8px; font-size: 13px; } }

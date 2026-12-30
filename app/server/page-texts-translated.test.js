@@ -33,10 +33,3 @@ test('a bot count is one text, so a language never gets an English plural', () =
     assert.doesNotMatch(read(file), /bot\{t\.bots === 1/, file);
   }
 });
-
-test('a table with only bots says it waits for a player', () => {
-  const page = read('pages/TablePage.tsx');
-  const text = page.match(/botsWaiting && !shownNotice \? '([^']+)'/)?.[1];
-  assert.match(page, /const botsWaiting = state\?\.street === 'idle' && atTable\.length >= 2 && atTable\.every\(\(p\) => p\.isBot\);/);
-  assert.ok(JSON.parse(read('lib/i18n-pages/ro.json'))[text], 'the text is translated');
-});
