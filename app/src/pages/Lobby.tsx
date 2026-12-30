@@ -27,7 +27,7 @@ import { useIsPhone } from '../lib/useIsPhone';
 import { MOBILE_GAMES } from '../lib/mobileLobby';
 import { MobileHome } from '../components/mobile/MobileHome';
 import { MobileBackBar, MobileGameList } from '../components/mobile/MobileGameList';
-import { MobileTableRows } from '../components/mobile/MobileTableRows';
+import { MobileStakeRows } from '../components/mobile/MobileStakeRows';
 import { buyinStep, stepBuyin } from '../lib/phoneTables';
 import { quickBuyIn } from '../lib/quickSeat';
 import { MobileShell } from '../components/mobile/MobileShell';
@@ -76,7 +76,7 @@ function MiniTable({ table, players }: { table: LobbyTable | null; players: { na
         return (
           <div
             key={i}
-            className={'mini-seat' + (p && !p.empty ? '' : ' empty')}
+            className={'mini-seat' + (p && !p.empty ? '' : ' empty') + (pos.x < 20 ? ' at-left' : pos.x > 80 ? ' at-right' : '')}
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-50%)' }}
           >
             {p && !p.empty ? <Avatar name={p.name} size={30} /> : null}
@@ -124,7 +124,7 @@ function canCleanTest(table?: { play_money: number; chip_economy: number; game: 
 const settlementGuidance = 'Use the table’s regular settlement controls to cash out funded seats before deletion.';
 
 export function Lobby() {
-  const { user, meta, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
+  const { user, dmUnread, meta, route, navigate, toast, refreshUser, setOpeningTable } = useApp();
   const isPhone = useIsPhone();
   // Buy-ins and cash-outs change the balance on the server; show the current one in the header.
   useEffect(() => { void refreshUser(); }, [refreshUser]);
@@ -565,7 +565,7 @@ export function Lobby() {
   return (
     <>
       {!phoneView && <>
-        <TitleBar online={online} unread={user ? 3 : 0} onOpenChat={() => { setChatOpen(true); loadChat(); }} onOpenNotifications={() => setNotifOpen(true)} />
+        <TitleBar online={online} unread={user ? dmUnread : 0} onOpenChat={() => { setChatOpen(true); loadChat(); }} onOpenNotifications={() => setNotifOpen(true)} />
         <AppHeader online={online} jackpot={data?.jackpot || 199026635} user={user} activeTop="poker" />
         <GameTabs active={gameTab} onChange={(k) => { setGameTab(k); }} />
       </>}
@@ -649,7 +649,7 @@ export function Lobby() {
                 ) : isRushTab ? (
                   <RushPoolRows pools={rushPools} allTables={data?.tables || []} selectedId={selected} onSelect={setSelected} onJoin={openJoin} onChanged={load} />
                 ) : phoneView === 'tables' ? (
-                  <MobileTableRows tables={tables} onJoin={openJoin} />
+                  <MobileStakeRows tables={tables} allTables={data?.tables || []} onJoin={openJoin} onChanged={load} />
                 ) : viewMode === 'group' ? (
                   <LobbyGroupRows tab={gameTab} tables={tables} allTables={data?.tables || []} selectedId={selected} onSelect={setSelected} onJoin={openJoin} onChanged={load} />
                 ) : tables.map((t) => (

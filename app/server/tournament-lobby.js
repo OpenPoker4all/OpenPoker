@@ -71,6 +71,12 @@ function blindClock(room, t) {
   };
 }
 
+/** The blinds a room was playing, for the record of a finished event. */
+export function roomBlinds(room, t) {
+  const { level, sb, bb, ante, anteMode } = blindClock(room, t);
+  return { level, sb, bb, ante, ...(anteMode ? { anteMode } : {}) };
+}
+
 function stackStats(stacks, starting) {
   if (!stacks.length) return null;
   const total = stacks.reduce((a, b) => a + b, 0);
@@ -118,11 +124,12 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   if (room?.tournament?.fft) extra.fft = room.tournament.fft;
   if (room && t.status === 'running') {
     const alive = livePlayers(room, countryOf);
-    const finished = t.ruleset === 'play_flip_go' && !t.chip_economy
-      ? (room.finished || []).map(p=>({id:p.id,nick:p.nick,rank:p.place,stack:0,table:null,
-        finished:true,payout:p.payout,isBot:false,country:cleanCountry(countryOf(p.id))}))
-        .sort((a,b)=>a.rank-b.rank)
-      : [];
+    // Players already out stay listed under the live field, with the place they took and its prize.
+    const playing = new Set(alive.map((p) => p.id));
+    const finished = (room.finished || []).filter((p) => !playing.has(p.id))
+      .map((p) => ({ id: p.id, nick: p.nick, rank: p.place, stack: 0, table: null,
+        finished: true, payout: p.payout, isBot: !(Number(p.id) > 0), country: cleanCountry(countryOf(p.id)) }))
+      .sort((a, b) => a.rank - b.rank);
     if (room.tournament?.progressiveBounty) extra.bounties = bountyStats(alive);
     return { structure, breaks, lateReg, clock: blindClock(room, t), players:[...alive,...finished], stacks: stackStats(alive.map((p) => p.stack), starting), tables: liveTables(room), ...extra };
   }

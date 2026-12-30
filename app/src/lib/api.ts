@@ -508,8 +508,8 @@ export const api = {
     clearWaitlist: (target: { tableId: string } | { groupKey: string }) =>
       request<{ ok: true; removed: number; released: number }>('/api/admin/waitlists/clear', { method: 'POST', body: JSON.stringify(target) }),
     chat: (message: string) => request('/api/admin/chat', { method: 'POST', body: JSON.stringify({ message }) }),
-    chatFeed: (tableId?: string, limit = 100) => {
-      const query = new URLSearchParams({ limit: String(limit), ...(tableId ? { tableId } : {}) });
+    chatFeed: (tableId?: string, limit = 100, dealer = false) => {
+      const query = new URLSearchParams({ limit: String(limit), ...(tableId ? { tableId } : {}), ...(dealer ? { dealer: '1' } : {}) });
       return request<AdminChatFeed>(`/api/admin/chat?${query}`);
     },
     deleteChatLine: (id: number) =>
@@ -622,6 +622,8 @@ export interface TournamentDetail {
   placesPaid: number;
   bubble: number | null;
   finalBlinds?: Blinds | null;
+  /** The one winner of a finished event; a satellite with several seats has none. */
+  champion?: { id: number; nick: string };
   playersLeft: number | null;
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];

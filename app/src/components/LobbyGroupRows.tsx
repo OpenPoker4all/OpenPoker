@@ -7,6 +7,7 @@ import {
 } from '../lib/lobbyFilters';
 import { useApp } from '../lib/store';
 import { useWaitlist } from '../lib/waitlistState';
+import { NavGlyph } from './mobile/PhoneIcons';
 import { GroupCardAction } from './GroupCardAction';
 import { appLocale } from '../lib/appLocale';
 import { playMoney } from '../lib/tournamentMoney';
@@ -63,7 +64,7 @@ function Cell({ column, group, wait, open, onToggle, onJoin, onChanged }: CellPr
       const bots = group.tables.reduce((sum, t) => sum + (t.bots || 0), 0);
       return (
       <span className="lob-players-cell">
-        <span className="lob-players" aria-label={`${group.players} seated including ${bots} bots`}>👤 {group.players}{!!bots && ` · ${bots} bots`}</span>
+        <span className="lob-players" aria-label={`${group.players} seated including ${bots} bots`}><NavGlyph name="people" size={15} />{group.players}{!!bots && ` · ${bots} bots`}</span>
         <small className="lob-sub-note lob-tables-note" aria-hidden="true">{group.tables.length} {group.tables.length === 1 ? 'table' : 'tables'}</small>
         {wait > 0 && <span className="lob-wait" aria-label={`${wait} waiting`}>Wait {wait}</span>}
       </span>
@@ -100,7 +101,7 @@ function GroupTables({ group, selectedId, onSelect, onJoin }: TablesProps) {
             <span role="cell" className="lob-gt-name">{t.name}</span>
             <span role="cell" className="lob-gt-seats" aria-label={`${t.players} of ${t.seats} seated, ${t.bots || 0} bots`}>
               {Array.from({ length: t.seats }, (_, i) => <i key={i} className={i < t.players ? 'on' : undefined} />)}
-              <small>{t.players}/{t.seats}{!!t.bots && <> · {t.bots} bot{t.bots === 1 ? '' : 's'}</>}</small>
+              <small>{t.players}/{t.seats}{!!t.bots && (t.bots === 1 ? ' · 1 bot' : ` · ${t.bots} bots`)}</small>
             </span>
             <span role="cell" className="lob-gt-pot">{t.avgPot ? `Avg pot ${amount(t, t.avgPot)}` : 'No hands yet'}</span>
             <span role="cell" className="lob-gt-wait">{Number(t.wait) > 0 ? `Wait ${Math.floor(Number(t.wait))}` : ''}</span>

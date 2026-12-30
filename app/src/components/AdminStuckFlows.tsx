@@ -133,7 +133,7 @@ export function AdminStuckFlows() {
           <strong>{data ? (data.total ? `${data.total} item${data.total === 1 ? '' : 's'} need attention` : 'Nothing is stuck') : 'Checking…'}</strong>
           {data && <small>Checked {new Date(data.checkedAt).toLocaleTimeString(appLocale())} · rows older than {data.stuckAfterHours}h</small>}
           <button className="btn btn-ghost btn-sm" disabled={loading} onClick={load}>Refresh</button>
-          <input className="admin-input" style={{ flex: 1, minWidth: 240 }} placeholder="Audit reason (min 8 chars, required before resolving)…" value={reason} onChange={(e) => setReason(e.target.value)} />
+          {Boolean(data?.total) && <input className="admin-input" style={{ flex: 1, minWidth: 240 }} aria-label="Reason" placeholder="Reason for the audit log, at least 8 characters" value={reason} onChange={(e) => setReason(e.target.value)} />}
         </div>
       </div>
       {data && GROUPS.map(({ key, title, fix }) => {

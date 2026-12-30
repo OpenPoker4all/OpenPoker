@@ -113,11 +113,11 @@ export function ProfilePane() {
 
       <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy} onChange={(e) => void pickUpload(e.target.files?.[0])} />
 
-      <div className="mpp-chips" role="tablist" aria-label="Avatar category">
+      <div className="mpp-chips" role="group" aria-label="Avatar category">
         {CATEGORIES.map((c) => (
-          <button key={c.key} type="button" role="tab" aria-selected={category === c.key} className={'mpp-chip' + (category === c.key ? ' on' : '')} onClick={() => setCategory(c.key)}>{c.label}</button>
+          <button key={c.key} type="button" aria-pressed={category === c.key} className={'mpp-chip' + (category === c.key ? ' on' : '')} onClick={() => setCategory(c.key)}>{c.label}</button>
         ))}
-        <button type="button" className="mpp-chip mpp-chip-more" aria-label="More categories">›</button>
+        <button type="button" className="mpp-chip mpp-chip-more" aria-label="More categories" onClick={(e) => e.currentTarget.parentElement?.scrollBy({ left: 260, behavior: 'smooth' })}>›</button>
       </div>
 
       <div className="mpp-grid">

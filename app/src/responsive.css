@@ -400,7 +400,7 @@ body.electron .app-window::before { display: none; }
 }
 .currency-row b { color: #eee9dc; font-size: 12.5px; }
 .currency-row.coin b { color: #f0c96a; }
-.currency-row span::before {
+.currency-row > span::before {
   content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
   background: rgba(216,177,95,.5); margin-right: 6px; vertical-align: middle;
 }

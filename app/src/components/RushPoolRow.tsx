@@ -1,3 +1,4 @@
+import { NavGlyph } from './mobile/PhoneIcons';
 import { fieldLabel } from '../lib/fieldCount';
 import React from 'react';
 import { LobbyTable, RushPool } from '../lib/api';
@@ -33,7 +34,7 @@ function Cell({ column, pool, allTables, onJoin, onChanged }: Omit<RowProps, 'is
     case 'buyin': return <span className="lob-num">{playMoney(pool.min_buyin, true)}</span>;
     case 'players': return (
       <span className="lob-players-cell">
-        <span className="lob-players" aria-label={`${playersLabel(pool.players)} in ${pool.tables} tables`}>👤 {fieldLabel({ entrants: pool.players, bots: pool.bots })}</span>
+        <span className="lob-players" aria-label={`${playersLabel(pool.players)} in ${pool.tables} tables`}><NavGlyph name="people" size={15} />{fieldLabel({ entrants: pool.players, bots: pool.bots })}</span>
         {pool.wait > 0 && <span className="lob-wait" aria-label={`${pool.wait} waiting`}>Wait {pool.wait}</span>}
       </span>
     );

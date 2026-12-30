@@ -26,7 +26,7 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   }
   .mp .mp-wintabs .mp-close {
-    flex: 0 0 38px; border: 1px solid rgba(231, 194, 115, .35); color: #f2d58a;
+    flex: 0 0 38px; padding: 0; border: 1px solid rgba(231, 194, 115, .35); color: #f2d58a;
     background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02));
   }
 
