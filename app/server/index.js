@@ -152,7 +152,7 @@ import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveR
 import { breakSchedule, breakState } from './tournament-clock.js';
 import {flipRunningLobby} from './flip-running-lobby.js';
 import { flipFinishedLobby } from './flip-finished-lobby.js';
-import { finalStandings, keepFinalStandings, recordStandings } from './final-standings.js';
+import { finalStandings, lastResult, keepFinalStandings, recordStandings } from './final-standings.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import {
   ggTournamentDescriptorPatch,
@@ -4671,6 +4671,7 @@ const server = http.createServer(async (req, res) => {
             WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`).get(id, viewer.id, ticketReference) || null
         : null;
       const entrantId = viewer?.id;
+      const previous = lastResult(db, t, entrantId);
       const entries = entrantId && counts.get(entrantId);
       const reentry = entries && t.status === 'running' && !db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id, entrantId)
         ? { entries, remaining: t.reentry_max === -1 ? null : Math.max(0, 1 + (t.reentry_max || 0) - entries) }
@@ -4684,6 +4685,7 @@ const server = http.createServer(async (req, res) => {
         bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
         finalBlinds: savedGoMeta?.blinds ?? kept?.blinds ?? null,
         ...(champion ? {champion:{id:champion.id,nick:champion.nick}} : {}),
+        ...(previous ? {lastResult:{...previous,players:previous.players.map(p=>({...p,isBot:p.isBot||rotation.isBot(p.id)}))}} : {}),
         playersLeft: room ? room.stats().playersLeft : null,
         ...lobby,
         ...(t.status==='running' && isFlipGo(t) && !room ? {tables:flipLobbyTables(db,id) ?? lobby.tables} : {}),
