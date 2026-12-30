@@ -27,6 +27,9 @@ export function resolveEntryRoute(hash: string, pathname: string, search: string
   return fallback;
 }
 
+/** The sign-in page with the create-account form already open. */
+export const SIGN_UP_ROUTE = '/login?form=register';
+
 /** Pages a signed-out visitor can open. On a club address the bare path is the club's own page. */
 export function isPublicPath(tenantSubdomain: string | null, route: string): boolean {
   const [path, query] = route.split('?');

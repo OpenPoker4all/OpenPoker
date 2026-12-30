@@ -6,6 +6,7 @@ import { useApp } from '../../lib/store';
 import { Avatar } from '../Avatar';
 import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget } from '../../lib/accountHub';
 import { oceanRank } from '../../lib/oceanRank';
+import { SIGN_UP_ROUTE } from '../../lib/entryRoute';
 import { OceanRankStrip } from '../ocean/OceanRankStrip';
 import { playMoneyUnits } from '../../lib/walletTotals';
 import { HubIcon } from './HubIcons';
@@ -61,7 +62,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
       {identity.upgradeCopy && (
         <section className="ma-upgrade" aria-label="Create an account">
           <p>{identity.upgradeCopy}</p>
-          <button type="button" className="ma-cta" onClick={() => navigate('/login')}>Create free account</button>
+          <button type="button" className="ma-cta" onClick={() => navigate(SIGN_UP_ROUTE)}>Create free account</button>
         </section>
       )}
 

@@ -22,6 +22,8 @@ import { MobileAccountHub } from '../components/mobile/MobileAccountHub';
 import { MobileBackBar } from '../components/mobile/MobileGameList';
 import { PROMO_ART } from '../lib/promoArt';
 import { oceanRank } from '../lib/oceanRank';
+import { accountIdentity } from '../lib/accountHub';
+import { SIGN_UP_ROUTE } from '../lib/entryRoute';
 import { OceanRankStrip } from '../components/ocean/OceanRankStrip';
 import { appLocale } from '../lib/appLocale';
 import { playMoney } from '../lib/tournamentMoney';
@@ -256,6 +258,7 @@ export function MyPage() {
   };
 
   const rank = oceanRank(user?.ocean_points);
+  const identity = accountIdentity(user);
 
   if (isPhone && hub) {
     return <PageShell activeTop="account"><MobileAccountHub onOpen={openPane} /></PageShell>;
@@ -300,13 +303,20 @@ export function MyPage() {
                 {item.ext && <span className="mp-ext" aria-hidden="true">↗</span>}
               </button>
             ))}
-            <button type="button" className="mp-menu-signout" onClick={async () => { await logout(); navigate('/login'); }}>Sign out</button>
+            <button type="button" className="mp-menu-signout" onClick={async () => {
+              if (identity.signOutWarning && !window.confirm(identity.signOutWarning)) return;
+              await logout(); navigate('/login');
+            }}>{identity.signOutLabel}</button>
             <div className="mp-menu-tiles">
               <button type="button" onClick={() => navigate('/hand-history')}><i aria-hidden="true">📊</i>Hand History</button>
               <button type="button" onClick={() => setTab('messages')}><i aria-hidden="true">✉️</i>Message</button>
             </div>
           </aside>
           <div className="mp-pane">
+            {identity.upgradeCopy && <section className="mp-upgrade" aria-label="Create an account">
+              <p>{identity.upgradeCopy}</p>
+              <button type="button" className="btn btn-gold" onClick={() => navigate(SIGN_UP_ROUTE)}>Create free account</button>
+            </section>}
             {tab === 'overview' && <OceanRankStrip rank={rank} onOpen={() => navigate('/rewards')} />}
         {tab === 'overview' && <ProfilePane />}
         {tab === 'wallet' && <><button className="btn btn-gold wallet-credits" onClick={() => navigate('/credits')}>OpenPlayers Credits · Balance and history →</button><WalletPane /></>}

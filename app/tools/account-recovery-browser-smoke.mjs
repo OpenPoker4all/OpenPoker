@@ -97,7 +97,7 @@ try {
     await open(from, null, width);
     if (width < 768) await press('Create account');
     else await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === 'Create account').click());
-    await fill('#login-id', name); await fill('#login-nick', name); await fill('#login-password', OLD);
+    await fill('#login-id', name); await fill('#login-password', OLD);
     await press('Create account & play→');
     await page.waitForSelector('.signup-recovery .recovery-code');
     const first = await page.$eval('.signup-recovery .recovery-code', (e) => e.textContent);

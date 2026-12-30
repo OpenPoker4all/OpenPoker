@@ -8,9 +8,11 @@ happens when you join a club.
 ## Start playing
 
 1. Open [OpenPlayers.live](https://openplayers.live) and create an account, or enter as a guest.
+   A guest who creates an account later keeps their chips, tickets and progress.
 2. Choose a game. New accounts receive Play Money, and the Cashier has free reloads if you run
    out, so there is nothing to buy.
 3. In the poker lobby, press **Seat me** to join a table or **Watch** to look first.
+   On a phone, **Play now** at the top of the Poker tab takes you straight to a chair.
 
 The site works in a phone or computer browser, and you can install it as an app.
 
