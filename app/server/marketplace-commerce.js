@@ -3,6 +3,7 @@
 // payment provider, or expose HTTP routes. Callers must authenticate and authorize
 // every mutation and independently verify payment/refund/top-up evidence.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { claimTopup, ensureTopupReceipts, importTopups } from './topup-receipts.js';
 
 export const MARKETPLACE_COMMISSION_BPS = 2000;
 const MAX_CENTS = 9_000_000_000;
@@ -217,6 +218,11 @@ export function ensureMarketplaceCommerceSchema(db) {
  */
 export function createMarketplaceCommerce({ db, now = Date.now, membershipActive = () => true }) {
   ensureMarketplaceCommerceSchema(db);
+  ensureTopupReceipts(db);
+  transaction(db, () => importTopups(db, db.prepare(`SELECT l.*,p.owner_user_id FROM marketplace_commission_ledger l
+    JOIN marketplace_publishers p ON p.id=l.publisher_id WHERE l.kind='confirmed_topup' ORDER BY l.id`).all()
+    .map(row => ({ account: `creator:${row.publisher_id}`, userId: row.owner_user_id, amountCents: row.posted_delta_cents, ledgerReference: row.reference,
+      reference: row.reference.slice('funding:'.length), createdAt: row.created_at }))));
   const at = () => iso(now());
   const audit = (actor, action, detail) => db.prepare('INSERT INTO marketplace_commerce_events(actor,action,detail,created_at) VALUES (?,?,?,?)')
     .run(text(actor, 'actor'), action, JSON.stringify(detail), at());
@@ -357,17 +363,20 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
     });
   }
 
-  function creditPublisher({ publisherId, amountCents, reference, actor, kind = 'confirmed_topup' }) {
+  function creditPublisher({ publisherId, amountCents, reference, actor, kind = 'confirmed_topup', transactionId, signed = false }) {
     const who = text(actor, 'actor'); const ref = `funding:${text(reference, 'funding reference', 160)}`;
     if (!['confirmed_topup', 'adjustment'].includes(kind)) fail('Invalid funding kind.');
     cents(amountCents, kind === 'adjustment');
     return transaction(db, () => {
-      getPublisher(publisherId);
+      const publisher = getPublisher(publisherId), conflict = 'Funding reference already recorded with different details.';
       const existing = db.prepare('SELECT * FROM marketplace_commission_ledger WHERE reference = ?').get(ref);
       if (existing) {
-        if (existing.publisher_id !== publisherId || existing.posted_delta_cents !== amountCents || existing.kind !== kind) fail('Funding reference already recorded with different details.', 409, 'reference_conflict');
-        return { ...balance(publisherId), replayed: true };
+        if (existing.publisher_id !== publisherId || existing.posted_delta_cents !== amountCents || existing.kind !== kind) fail(conflict, 409, 'reference_conflict');
+        if (kind === 'adjustment') return { ...balance(publisherId), replayed: true };
       }
+      // An adjustment is a correction, not a payment.
+      if (kind === 'confirmed_topup' && !claimTopup(db, { account: `creator:${publisherId}`, userId: publisher.owner_user_id, amountCents,
+        ledgerReference: ref, reference, transactionId, signed, createdAt: new Date(now()).toISOString(), conflict })) return { ...balance(publisherId), replayed: true };
       const current = balance(publisherId);
       if (current.available_cents + amountCents < 0 || current.posted_cents + amountCents > MAX_CENTS) fail('Adjustment would consume reserved credits or exceed the balance limit.', 409);
       entry({ publisherId, kind, posted: amountCents, reference: ref, actor: who });

@@ -199,11 +199,11 @@ export function createOrganizerFunding({ db, chips, playerSales = true, now = Da
     if (!activeUser(row.user_id)) fail('Active member required; reserved chips remain in escrow.', 403, 'member_inactive');
     chips.assertTransferRecipient(row.user_id);
     const verified = verifyClubEntryPayment({ id: row.id, reference: row.reference, paymentLinkId: row.payment_link_id, feeCents: row.fee_cents }, payment, { allowExtra: true });
-    if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE provider_payment_id=?').get(verified.providerOrderId)) fail('Provider payment is already used.', 409, 'provider_payment_conflict');
-    if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE network=? AND transaction_id=?').get(verified.network, verified.transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
+    if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE provider_payment_id=? COLLATE NOCASE').get(verified.providerOrderId)) fail('Provider payment is already used.', 409, 'provider_payment_conflict');
+    if (db.prepare('SELECT 1 FROM organizer_funding_receipts WHERE network=? AND transaction_id=? COLLATE NOCASE').get(verified.network, verified.transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='club_entry_payments'").get()) {
-      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE provider_order_id=?').get(verified.providerOrderId)) fail('Provider payment is already used.', 409, 'provider_payment_conflict');
-      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE network=? AND transaction_id=?').get(verified.network, verified.transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
+      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE provider_order_id=? COLLATE NOCASE').get(verified.providerOrderId)) fail('Provider payment is already used.', 409, 'provider_payment_conflict');
+      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE network=? AND transaction_id=? COLLATE NOCASE').get(verified.network, verified.transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
     }
     chips.moveInTransaction({ organizerId: row.organizer_id, from: `ticket:funding:${row.id}`, to: `wallet:${row.user_id}`, amount: row.amount, kind: 'funding_paid', reference: `funding:${row.id}:paid` });
     db.prepare('INSERT INTO organizer_funding_receipts VALUES(?,?,?,?,?,?,?)').run(row.id, verified.providerOrderId, verified.transactionId, verified.network, verified.token, verified.amountBaseUnits, stamp());
