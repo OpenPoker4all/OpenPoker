@@ -17,6 +17,13 @@
 - **Nothing already agreed is lost.** A payment, loan or cash-out that was open before can still be finished or cancelled.
 - **Operators with the right licences** can turn these on for their own server with `GGPOKER_PLAYER_CHIP_SALES=on`.
 
+## Current NervixPay signature format
+
+- **Marketplace payment notices** now accept NervixPay's current signature, which also covers the event and delivery
+  headers. The older form still works.
+- **Operators:** if a proxy filters headers, let `X-NervixPay-Event` and `X-NervixPay-Delivery` through.
+- **Payment tests** run offline against a simulated NervixPay. See `docs/PAYMENT-TESTING.md`.
+
 ## Clubs are free to join
 
 - **No club charges for entry.** Paid entry and the 1 USDT verified membership are closed. Every club takes free

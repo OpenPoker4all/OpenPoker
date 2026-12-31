@@ -5,6 +5,7 @@ import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
 import { createClubEntryProvider, verifyClubEntryPayment } from './club-entry-provider.js';
 import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 import { findPayments } from './nervixpay-payment-search.js';
+import { verifyNervixPaySignature } from './nervixpay-signature.js';
 import { recordUnmatchedPayment } from './marketplace-unmatched-payments.js';
 
 const NERVIXPAY_ORIGIN = 'https://nervixpay.live';
@@ -236,13 +237,12 @@ export function createMarketplaceAutomation({
 
   // Untrusted link id selects a candidate key only. Authenticate the original bytes
   // before processing any fields. A merchant cannot sign operator credit events.
-  function merchantPayment(rawBody, header) {
+  function merchantPayment(rawBody, header, signed) {
     let event;
     try { event = JSON.parse(rawBody.toString()); } catch { fail('Malformed payment event.'); }
-    const match = /^t=(\d{1,13}),v1=([a-f0-9]{64})$/i.exec(header);
     const binding = typeof event?.paymentLinkId === 'string' && UUID_RE.test(event.paymentLinkId)
       && db.prepare("SELECT * FROM marketplace_payment_bindings WHERE provider='nervixpay' AND provider_order_id=?").get(event.paymentLinkId);
-    if (!match || !binding || !verifyMarketplaceWebhook({rawBody,timestamp:match[1],signature:match[2],
+    if (!binding || !verifyNervixPaySignature({rawBody,header,...signed,
       secret:merchantWebhookSecret(binding.merchant_id),now:now()})) fail('Invalid payment signature.',401);
     if (event.event !== 'payment.paid' || event.test !== false || typeof event.orderId !== 'string'
       || !UUID_RE.test(event.orderId) || typeof event.transactionId !== 'string' || !event.transactionId.trim()
@@ -269,8 +269,9 @@ export function createMarketplaceAutomation({
   }
 
   /** Process a signed NervixPay webhook atomically and idempotently. */
-  function handleSignedWebhook({ rawBody, timestamp, signature }) {
-    if (typeof signature === 'string' && signature.startsWith('t=')) return merchantPayment(rawBody,signature);
+  function handleSignedWebhook({ rawBody, timestamp, signature, event, delivery }) {
+    // The operator's own notices carry a bare signature; NervixPay's names each part.
+    if (typeof signature === 'string' && signature.includes('=')) return merchantPayment(rawBody,signature,{event,delivery});
     const secret = webhookSecret();
     if (!secret) fail('Marketplace webhook secret is not configured.', 503, 'webhook_unconfigured');
     const valid = verifyMarketplaceWebhook({ rawBody, timestamp, signature, secret, now: now() });
