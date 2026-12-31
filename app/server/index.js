@@ -55,6 +55,7 @@ import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable } from './table.js';
 import { normalizeAvatar } from './avatar.js';
 import { BRAND_SLOTS, startupCardSeconds } from './startup-card.js';
+import { macAppUrl } from './mac-app.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
@@ -6225,6 +6226,8 @@ const server = http.createServer(async (req, res) => {
       const out = {};
       for (const r of rows) out[r.slot] = `/api/brand/${r.slot}?v=${encodeURIComponent(r.updated_at)}`;
       out.introSeconds = startupCardSeconds(getSetting);
+      const macApp = macAppUrl();
+      if (macApp) out.macApp = macApp;
       return json(res, 200, out);
     }
     if (p.startsWith('/api/brand/') && req.method === 'GET') {

@@ -10,6 +10,13 @@
 - **Players deal only on their club's page.** The organizer approves every request. Diamonds have no use yet.
 - **Still off by default.** The plug-in is listed only on a server that sets `GGPOKER_DIAMONDS=on`.
 
+## Mac app download
+
+- **The Mac app updates itself.** Version 1.2.0 is the first release in the update feed, so installed apps are offered
+  every later one.
+- **The sign-in page can offer the Mac app** to browsers on a Mac.
+- **Operators:** nothing shows until you set `GGPOKER_MAC_APP_URL` to the `.dmg` of your own app and restart the server.
+
 ## Free chips for players
 
 - **Players no longer pay for Cash Chips.** Clubs send them for free. Buying chips, borrowing them for money and asking
