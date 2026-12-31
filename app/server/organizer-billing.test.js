@@ -251,6 +251,27 @@ test('Organizer renewal follows prepayment and processes one debit after restart
   assert.equal(b.account(2).balance_cents, 900);
 });
 
+for (const role of ['organizer', 'contributor']) {
+  test(`a suspended ${role} membership takes no payment or free week until it is lifted`, () => {
+    const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+    fund(b, 2700);
+    b.subscribe({ userId: 2, role, idempotencyKey: 'first' });
+    const active = value => f.db.prepare('UPDATE organizer_billing_memberships SET active=? WHERE user_id=2 AND role=?').run(value, role);
+    active(0);
+    for (const wait of [0, 60 * 24 * HOUR]) {
+      f.advance(wait);
+      assert.throws(() => b.subscribe({ userId: 2, role, idempotencyKey: 'again' }), { status: 403, code: 'membership_suspended' });
+      assert.throws(() => b.startFreeWeek({ userId: 2 }), { code: 'membership_suspended' });
+      assert.equal(b.account(2).organizer_free_week.available, false);
+      assert.equal(b.account(2).balance_cents, 1800);
+      assert.equal(b.account(2).memberships[role].active, false);
+    }
+    active(1);
+    b.subscribe({ userId: 2, role, idempotencyKey: 'again' });
+    assert.equal(b.account(2).memberships[role].active, true);
+  });
+}
+
 test('insufficient credits stop renewal without collecting later deposits', () => {
   const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
   grantOrganizer(f);

@@ -218,7 +218,7 @@ import { createGitHubStarRoutes } from './github-star.js';
 import { createMarketplaceCommerce } from './marketplace-commerce.js';
 import { createContributorSubmissions, createContributorRoutes } from './contributor-submissions.js';
 import { previewRake } from './rake-lab.js';
-import { createManagementPolicy, privateSpinConfig, tableManagementProduct } from './management-plugins.js';
+import { createManagementPolicy, managementPlugin, privateSpinConfig, tableManagementProduct } from './management-plugins.js';
 import { createGamingo } from './gamingo.js';
 import { clubLibrary, clubOrders } from './club-library.js';
 import { createGamingoSandboxProvider, createGamingoFunProvider } from './gamingo-provider.js';
@@ -1365,7 +1365,9 @@ const organizerBilling = createOrganizerBilling({ db,
     if (chipEconomyEnabled && !grant.freeWeek) organizerChips.grantMembership(grant);
   } });
 const usageBilling = organizerBilling.mode === 'enforce';
-const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined });
+const marketplaceCommerce = createMarketplaceCommerce({ db, membershipActive: usageBilling ? organizerBilling.membershipActive : undefined,
+  // The hosted managers come with the membership here, so a separate sale would buy nothing.
+  notForSale: usageBilling ? (id) => Boolean(managementPlugin(id)?.implemented) : undefined });
 function renewOrganizerMemberships() {
   try { organizerBilling.renewDue(); }
   catch (error) { console.error('Organizer renewal scan failed', error); }

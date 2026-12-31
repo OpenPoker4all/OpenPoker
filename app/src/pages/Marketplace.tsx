@@ -260,6 +260,12 @@ export function Marketplace() {
     setMessage(''); setRequestError(''); setSelected(product);
   }, []);
 
+  const openPaymentPage = (url: string) => {
+    const link = new URL(url);
+    if (link.origin !== 'https://nervixpay.live' || !/^\/l\/[a-f0-9-]{36}$/i.test(link.pathname)) throw new Error('Invalid checkout link.');
+    window.location.assign(link.href);
+  };
+
   const startCreatorCheckout = async () => {
     if (!selected || !user || selected.price_cents == null || inFlightProducts.current.has(selected.id)) return;
     const productId = selected.id;
@@ -270,9 +276,7 @@ export function Marketplace() {
     try {
       const result = await marketplaceApi.checkoutCreator(productId, selected.price_cents, crypto.randomUUID());
       if (currentUserId.current !== user.id || generation !== dialogGeneration.current) return;
-      const link = new URL(result.checkoutUrl);
-      if (link.origin !== 'https://nervixpay.live' || !/^\/l\/[a-f0-9-]{36}$/i.test(link.pathname)) throw new Error('Invalid checkout link.');
-      window.location.assign(link.href);
+      openPaymentPage(result.checkoutUrl);
     } catch (error) {
       if (currentUserId.current === user.id && generation === dialogGeneration.current) setRequestError(errorMessage(error));
     } finally {
@@ -472,6 +476,7 @@ export function Marketplace() {
               <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Try again</button></div>
             : account.creatorPurchases?.active.includes(selected.id) ? <div className="mp-modal-requested" role="status"><p>License active.{selected.access_scope === 'organizer' && ' Open your Organizer overview and select Show on public casino under Club plugins.'}</p></div>
             : account.creatorPurchases?.pending.includes(selected.id) ? <div className="mp-modal-requested" role="status"><p>Checkout pending or under review. If you already paid, do not pay again.</p>
+              {account.creatorPurchases.checkouts?.[selected.id] && <button type="button" className="mp-button mp-button-primary" onClick={() => openPaymentPage(account.creatorPurchases!.checkouts![selected.id])}>Open the payment page again</button>}
               <button type="button" className="mp-button mp-button-secondary" onClick={() => setAccountRetry(n => n + 1)}>Refresh status</button></div>
             : selectedRequest ? <div className="mp-modal-requested" role="status"><Icon name="clock" /><div><strong>Your request is under review</strong><p>Track the response in My account.</p></div><button type="button" className="mp-text-link" onClick={() => { closeProduct(); scrollToSection('marketplace-account'); }}>View requests<Icon name="arrow" /></button></div>
             : activeProducts.has(selected.id) ? <div className="mp-modal-requested"><Icon name="shield" /><div><strong>You have a recorded access entitlement</strong><p>Review its details and validity in My account.</p></div></div>

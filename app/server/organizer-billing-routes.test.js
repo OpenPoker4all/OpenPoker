@@ -307,3 +307,21 @@ test('Admin campaign, both paid roles, wallet claims and campaign stop stay acco
     assert.equal((await srv.post(BILLING+'/promotions/claim',{token,body:{code}})).status,409);
   } finally { await srv.stop(); }
 });
+
+test('hosted managers come with the membership, so they cannot be listed for a separate sale', async () => {
+  const srv = await startServer({ env: { GGPOKER_USAGE_BILLING: 'enforce' } });
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const creator = await register(srv, 'included_creator');
+    await postOk(srv, '/api/admin/marketplace/billing/credits', admin, { userId: creator.user.id, amountCents: 900, reference: 'included-creator' });
+    await postOk(srv, `${BILLING}/subscribe`, creator.token, { role: 'contributor', idempotencyKey: 'included-membership' });
+    const commerce = '/api/admin/marketplace/commerce';
+    const { publisher } = await postOk(srv, `${commerce}/publishers`, admin, { ownerUserId: creator.user.id, displayName: 'Lab', kind: 'company', nervixpayMerchantId: 'fixture' });
+    await postOk(srv, `${commerce}/publishers/${publisher.id}/review`, admin, { status: 'approved', reason: 'Checked for this test' });
+    for (const productId of ['cash-games-manager', 'tournaments-manager', 'spin-and-go-manager']) {
+      const listed = await srv.post(`${commerce}/offers`, { token: admin, body: { productId, publisherId: publisher.id } });
+      assert.equal(listed.status, 409);
+      assert.equal(listed.data.code, 'offer_unavailable');
+    }
+  } finally { await srv.stop(); }
+});

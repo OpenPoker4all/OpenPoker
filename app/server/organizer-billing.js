@@ -160,6 +160,11 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (mode === 'enforce' && !membership.active) fail(`Active ${role === 'contributor' ? 'Creator' : role} membership required.`, 402, 'membership_required');
     return membership;
   }
+  // An administrator's suspension outlasts the paid term, and only an administrator lifts it.
+  const suspended = (id, role) => db.prepare('SELECT active FROM organizer_billing_memberships WHERE user_id=? AND role=?').get(id, role)?.active === 0;
+  function rejectSuspended(id, role) {
+    if (suspended(id, role)) fail(`This ${role === 'contributor' ? 'Creator' : 'Organizer'} membership is suspended. Contact Support.`, 403, 'membership_suspended');
+  }
   const feeCredit = id => db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS cents FROM organizer_fee_credit_movements WHERE user_id=?').get(id).cents;
   function feeMovement(id, reference, cents) {
     db.prepare('INSERT INTO organizer_fee_credit_movements(reference,user_id,amount_cents) VALUES(?,?,?)').run(reference,id,cents);
@@ -189,7 +194,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function freeWeek(id) {
     const row = freeWeekRow(id);
     const remaining = Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n);
-    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0, used: !!row,
+    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0 && !suspended(id, 'organizer') && !suspended(id, 'contributor'), used: !!row,
       active: !!row && Date.parse(row.expires_at) > now(), started_at: row?.started_at || null, expires_at: row?.expires_at || null };
   }
   function cashTier(id) {
@@ -373,6 +378,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   const startFreeWeek = ({ userId }) => transaction(db, () => {
     enabled(); user(userId);
     rejectCoveredPurchase(userId);
+    for (const role of ['organizer', 'contributor']) rejectSuspended(userId, role);
     if (freeWeekRow(userId)) fail('Your free week has already been used.', 409, 'free_week_used');
     if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
     const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
@@ -399,6 +405,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
     rejectCoveredPurchase(userId);
+    rejectSuspended(userId, role);
     const current = access(userId, role);
     const firstPurchase = (!current.active || onFreeWeek(userId)) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);

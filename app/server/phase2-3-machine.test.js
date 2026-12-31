@@ -208,9 +208,11 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   const checkout = await (settlement === 'receipt' ? receiptOnly : api).createOrderCheckout(buy);
   assert.equal(checkout.binding.provider_order_id, linkId);
   await assert.rejects(api.createOrderCheckout({...buy,idempotencyKey:'duplicate'}),/pending/);
+  const again = await api.createOrderCheckout(buy);
+  assert.deepEqual([again.checkoutUrl,again.order.id,again.replayed],[checkout.checkoutUrl,checkout.order.id,true]);
   assert.equal(commerce.hasPaidAccess(2,buy.productId),false);
-  assert.deepEqual(api.creatorPurchases(2),{active:[],pending:[buy.productId]});
-  assert.deepEqual(api.creatorPurchases(4),{active:[],pending:[]});
+  assert.deepEqual(api.creatorPurchases(2),{active:[],pending:[buy.productId],checkouts:{[buy.productId]:checkout.checkoutUrl}});
+  assert.deepEqual(api.creatorPurchases(4),{active:[],pending:[],checkouts:{}});
   const nativeEvent = {event:'payment.paid',orderId:'22222222-2222-4222-8222-222222222222',
     paymentLinkId:linkId,customerReference:checkout.order.id,network:'polygon',currencyToken:'USDC',
     amountReceivedBaseUnits:'10000123',paidAt:new Date(f.now()).toISOString(),test:false,transactionId:'chain-receipt'};
@@ -257,7 +259,7 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   assert.equal(deliver().settled,false);
   assert.throws(()=>deliver({transactionId:'different-receipt'}),/different details/);
   assert.equal(db.prepare('SELECT transaction_id FROM marketplace_payments').get().transaction_id,'chain-receipt');
-  assert.deepEqual(api.creatorPurchases(2),{active:[buy.productId],pending:[]});
+  assert.deepEqual(api.creatorPurchases(2),{active:[buy.productId],pending:[],checkouts:{}});
   assert.equal(commerce.hasPaidAccess(2,buy.productId),true);
   assert.equal(commerce.balance(pub.id).posted_cents,0);
   db.exec("CREATE TABLE organizer_billing_memberships(user_id INTEGER,role TEXT,active INTEGER,expires_at TEXT); INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01')");
@@ -281,4 +283,33 @@ for (const settlement of ['webhook', 'receipt']) test(`creator checkout requires
   assert.equal(tenant.marketPlugins(4).some(p => p.id === buy.productId), false);
   assert.ok(tenant.marketPlugins(4).every(p => p.creator === 'DansiDanutz' && !p.visible));
   db.close();
+});
+
+test('a payment page is made once at a time, survives an interrupted checkout and closes with its hold', async (t) => {
+  const f = fixture(), {db} = f;
+  t.after(() => db.close());
+  ensureMarketplaceSchema(db);
+  const commerce = createMarketplaceCommerce({ db, now: f.now });
+  db.exec("CREATE TABLE contributor_submissions(plugin_id TEXT,publisher_id TEXT,status TEXT)");
+  db.exec("UPDATE marketplace_products SET id='contrib-example',status='available',pricing='one_time',price_cents=1000,currency='USD' WHERE id='cash-games-manager'");
+  const pub = commerce.registerPublisher({ownerUserId:3,displayName:'CreatorLab',kind:'company',nervixpayMerchantId:'merch_creator_1'});
+  commerce.reviewPublisher({publisherId:pub.id,status:'approved',reason:'Verified creator',actor:'admin'});
+  db.prepare("INSERT INTO contributor_submissions VALUES ('example',?,'published')").run(pub.id);
+  commerce.bindOffer({publisherId:pub.id,productId:'contrib-example',actor:'admin'});
+  commerce.creditPublisher({publisherId:pub.id,amountCents:200,reference:'one-sale',actor:'admin'});
+  let links = 0;
+  const api = createMarketplaceAutomation({db,commerce,now:f.now,billing:{membershipActive:()=>true},autoCheckoutEnabled:()=>true,
+    merchantWebhookSecret:()=>'b'.repeat(32),resolvePublisherConnection:()=>({merchantId:'merch_creator_1',token:'fixture'}),
+    fetchImpl:async()=>Response.json({paymentLink:{id:`c1111111-1111-4111-8111-11111111111${++links}`}})});
+  const buy = {buyerUserId:2,productId:'contrib-example',expectedPriceCents:1000};
+  // A server that stopped here leaves a hold without a payment page.
+  commerce.reserveOrder({...buy,idempotencyKey:'interrupted'});
+  const [first,second] = await Promise.allSettled([api.createOrderCheckout({...buy,idempotencyKey:'a'}),api.createOrderCheckout({...buy,idempotencyKey:'a'})]);
+  assert.equal(first.status,'fulfilled');
+  assert.match(second.reason.message,/pending/);
+  assert.equal(links,1);
+  assert.equal(commerce.balance(pub.id).reserved_cents,200);
+  assert.equal(api.creatorPurchases(2).checkouts['contrib-example'],first.value.checkoutUrl);
+  f.advance(901000);
+  assert.deepEqual(api.creatorPurchases(2),{active:[],pending:[],checkouts:{}});
 });

@@ -4,6 +4,16 @@
   creator commission credits. Every top-up now keeps all identifiers known for its payment.
 - **An older record without a hash** can be recorded again with its hash. That adds no credits.
 
+## Memberships and plugin purchases
+
+- **Extra days from an administrator keep automatic renewal on.** It moves to the new end date.
+- **A suspended membership stays suspended** until an administrator lifts it. **Operators:** use Grant or Extend in
+  Admin → Organizers or Admin → Creators to lift one.
+- **A closed plugin payment page can be opened again** from the Marketplace while it can still be paid.
+- **A plugin paid for in time is delivered** even when the payment is reported late.
+- **Cash Games, Tournaments and Spin & Go Manager** come with the Organizer membership where service credits are used,
+  and are not sold separately there.
+
 ## Club payments use USDC on Polygon
 
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
