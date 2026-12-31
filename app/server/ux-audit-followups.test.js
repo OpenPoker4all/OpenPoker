@@ -83,10 +83,13 @@ test('a failed admin action is titled as a failure, never with its success label
 
 test('closing a live table from the admin overview reports a refused close as a failure', () => {
   const admin = read('pages/Admin.tsx');
-  const at = admin.indexOf('`/api/admin/live/${encodeURIComponent(l.id)}/close`');
-  const close = admin.slice(at - 40, admin.indexOf('}}>Close</button>', at));
-  assert.match(close, /const res = await fetch\(`\/api\/admin\/live\/\$\{encodeURIComponent\(l\.id\)\}\/close`/);
-  assert.match(close, /if \(!res\.ok\) throw new Error\(`Close failed \(\$\{res\.status\}\)`\);/);
+  const at = admin.indexOf('api.admin.closeLiveTable(l.id)');
+  const close = admin.slice(at - 60, admin.indexOf('}>Close</button>', at));
+  assert.match(close, /try \{\s*await api\.admin\.closeLiveTable\(l\.id\);\s*await loadAll\(\); toast\(\{ kind: 'info', title: 'Table closed'/, 'success is only said after the answer');
+  // The shared request throws on every answer that is not a success.
+  const api = read('lib/api.ts');
+  assert.match(api, /closeLiveTable: \(id: string\) => request<\{ ok: true \}>\(`\/api\/admin\/live\/\$\{encodeURIComponent\(id\)\}\/close`, \{ method: 'POST' \}\)/);
+  assert.match(api, /async function request<[\s\S]{0,1500}if \(!res\.ok\) \{[\s\S]{0,500}throw err;/);
   assert.match(close, /toast\(\{ kind: 'error', title: 'Close failed', body: e\.message \}\)/);
 });
 

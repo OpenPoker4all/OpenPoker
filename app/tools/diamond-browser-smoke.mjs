@@ -78,11 +78,15 @@ try {
     for (const width of [320, 390, 1280]) {
       await resize(page, width, selector);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name} fits ${width}`);
-      const wide = await page.$$eval(`${selector} :is(button,input,p,li,blockquote)`, nodes => nodes.filter(node => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > innerWidth + 1); }).length);
+      // The rebuild after a width change can come late, so everything is read in one step, with the panel there.
+      const { wide, squeezed } = await (await page.waitForFunction(selector => {
+        const panel = document.querySelector(selector); if (!panel) return false;
+        panel.scrollIntoView({ block: 'start' });
+        return { wide: [...panel.querySelectorAll('button,input,p,li,blockquote')].filter(node => { const box = node.getBoundingClientRect(); return box.width && (box.left < -1 || box.right > innerWidth + 1); }).length,
+          squeezed: [...panel.querySelectorAll('button')].filter(node => node.getBoundingClientRect().height > 60).map(node => node.textContent) };
+      }, {}, selector)).jsonValue();
       assert.equal(wide, 0, `${name}: nothing is cut off at ${width}`);
-      const squeezed = await page.$$eval(`${selector} button`, nodes => nodes.filter(node => node.getBoundingClientRect().height > 60).map(node => node.textContent));
       assert.deepEqual(squeezed, [], `${name}: every button keeps its text on one line at ${width}`);
-      await page.$eval(selector, node => node.scrollIntoView({ block: 'start' }));
       await page.screenshot({ path: path.join(artifacts, `${name}-${width}.png`) });
     }
     // The rebuild after a width change can come late on a busy machine: whatever follows starts from a fresh page.

@@ -3,6 +3,15 @@
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
   Existing members keep their access, and payments already made in another coin still count.
 
+## Safer Admin forms
+
+- **One click, one change.** Clicking Save twice no longer creates a second table, tournament or mission, and an
+  announcement is sent once. A form without a name cannot be saved.
+- **A broken request changes nothing.** It is refused; before, it was read as empty and saved as a default table,
+  tournament, mission or promotion.
+- **New payments: USDC on Polygon.** The NervixPay page shows this instead of a network choice that had no effect.
+- **Screen readers** now name the casino switches and bet limits and the organizer and creator filters.
+
 ## Diamond plug-in for organizers
 
 - **Diamonds are now a free plug-in by DansiDanutz.** An organizer adds it to their club, accepts a seller statement,

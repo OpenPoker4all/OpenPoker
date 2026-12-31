@@ -437,6 +437,7 @@ export const api = {
   rewardsDaily: () => request<{ claimed: boolean; amount: number }>('/api/rewards/daily'),
   spin: () => request<any>('/api/rewards/spin', { method: 'POST' }),
   admin: {
+    closeLiveTable: (id: string) => request<{ ok: true }>(`/api/admin/live/${encodeURIComponent(id)}/close`, { method: 'POST' }),
     reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>
       request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
     hands: (filters: Partial<AdminHandFilters> & { before?: number; limit?: number } = {}) => {
