@@ -434,6 +434,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   /** Take over a session the server just opened, from a sign-in or a password reset. */
   const acceptSession = useCallback((res: { token: string; user: User }) => {
+    if (FRAMED) return;
     const explicitRoute = resolveEntryRoute(window.location.hash, window.location.pathname, window.location.search, '/');
     markEntered();
     setToken(res.token);

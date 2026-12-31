@@ -212,7 +212,7 @@ function AppContent() {
   if (!seats.length && path === '/presentation') return <Presentation />;
 
   // A link from an email works signed in or out, and before the poker app is entered or installed.
-  if (!seats.length && isEmailLinkPath(path)) return <EmailLinkPage key={route} />;
+  if (!FRAMED && !seats.length && isEmailLinkPath(path)) return <EmailLinkPage key={route} />;
 
   if (!publicTenant && (!splashDone || loading)) {
     return null;
@@ -259,7 +259,7 @@ function AppContent() {
             }} />
         </div>
       ))}
-      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : isEmailLinkPath(path) ? <EmailLinkPage key={route} /> : page}
+      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : !FRAMED && isEmailLinkPath(path) ? <EmailLinkPage key={route} /> : page}
       {current && !!waiting.length && <div className="seat-turns" aria-live="polite">
         {waiting.map(id => <button type="button" key={id} onClick={() => {
           if (!user) return;

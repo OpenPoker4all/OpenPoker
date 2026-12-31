@@ -13,8 +13,8 @@ export const FRAMED = isFramed();
 
 export const tokenKeyFor = (framed: boolean) => (framed ? 'ggpoker.frameGuestToken' : 'ggpoker.token');
 
-/** Requests that open or read an account session. A framed page never sends them. */
-export const opensAccount = (path: string) => /^\/api\/auth\/(login|register|recover|session)(?:$|\?)/.test(path);
+/** Requests a framed page never sends: every sign-in route, also one added later, but the guest's own two. */
+export const opensAccount = (path: string) => path.startsWith('/api/auth/') && !/^\/api\/auth\/(guest|logout)(?:$|\?)/.test(path);
 
 /** The sign-in form in a tab of its own, which keeps the page the player was asked to return to. */
 export function accountTabUrl(origin: string, route: string, form: 'login' | 'register'): string {

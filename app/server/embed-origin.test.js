@@ -49,7 +49,7 @@ test('a framed page keeps a guest session of its own and never opens an account'
   assert.equal(FRAMED, false, 'no window at all is not a frame');
   assert.equal(tokenKeyFor(false), 'ggpoker.token');
   assert.notEqual(tokenKeyFor(true), tokenKeyFor(false));
-  for (const path of ['login', 'register', 'recover', 'session']) assert.equal(opensAccount(`/api/auth/${path}`), true, path);
+  for (const path of ['login', 'register', 'recover', 'session', 'reset', 'forgot', 'email/confirm', 'a-later-one']) assert.equal(opensAccount(`/api/auth/${path}`), true, path);
   for (const path of ['/api/auth/guest', '/api/auth/logout', '/api/me', '/api/lobby']) assert.equal(opensAccount(path), false, path);
 });
 
