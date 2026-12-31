@@ -55,6 +55,7 @@ import { listStuckFlows } from './admin-stuck-flows.js';
 import { PokerTable } from './table.js';
 import { normalizeAvatar } from './avatar.js';
 import { BRAND_SLOTS, startupCardSeconds } from './startup-card.js';
+import { macAppUrl } from './mac-app.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
@@ -231,7 +232,7 @@ import { cashRakeConfig, rakeNoticeFor, validateCashRake } from './cash-rake.js'
 import { validExchangeTotal } from './club-entry-price.js';
 import { hasOpenClubPaymentReview, reconcileClubPayments } from './club-payment-review.js';
 import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
-import { clubEntryConnections, createClubEntryProvider, isPaymentUuid, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
+import { clubEntryConnections, createClubEntryProvider, verifyClubEntryPayment, clubEntryCheckoutUrl } from './club-entry-provider.js';
 import { createClubEntryLedger } from './club-entry-ledger.js';
 import { randomUUID as clubOrderKey } from 'node:crypto';
 import { clubAccessSql } from './club-free-week.js';
@@ -517,7 +518,8 @@ async function jsonLarge(res, code, obj) {
 /** Bodies of admin requests, read before the handler runs (see the /api/admin gate). */
 const ADMIN_BODIES = new WeakMap();
 
-async function readBody(req, maxBytes = 8 * 1024 * 1024) {
+/** `strict` refuses a body that is not a JSON object (or null) instead of reading it as empty, which would save defaults. */
+async function readBody(req, maxBytes = 8 * 1024 * 1024, { strict = false } = {}) {
   if (ADMIN_BODIES.has(req)) return ADMIN_BODIES.get(req);
   const chunks = [];
   let size = 0;
@@ -531,7 +533,12 @@ async function readBody(req, maxBytes = 8 * 1024 * 1024) {
     chunks.push(c);
   }
   if (!chunks.length) return {};
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {}; } catch { return {}; }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* handled below */ }
+  if (strict && (body === undefined || typeof body !== 'object' || Array.isArray(body))) {
+    throw Object.assign(new Error('The request could not be read. Nothing was changed.'), { status: 400 });
+  }
+  return body ?? {};
 }
 
 /** Whether anyone ever entered, played or was paid by this event. */
@@ -1458,7 +1465,7 @@ async function paidClubEntry(cents, organizerId) {
   // it must not take the Club's public page down with it or offer a checkout that cannot open.
   let links;
   try { links = JSON.parse(process.env.DANGG_VERIFIED_CLUB_LINKS || '{}') || {}; } catch { return null; }
-  if (Object.hasOwn(links, cents)) return isPaymentUuid(links[cents]) && await clubProvider.ready() ? { link: links[cents] } : null;
+  if (Object.hasOwn(links, cents)) return await clubProvider.linkSupports(links[cents], Number(cents)) ? { link: links[cents] } : null;
   return await clubProvider.canLinkFee(db, cents, organizerId) ? { automatic: true } : null;
 }
 const organizerFundingProviders = createOrganizerFundingProviders({ connections: process.env.ORGANIZER_NERVIXPAY_CONNECTIONS || '{}',
@@ -3806,7 +3813,7 @@ const server = http.createServer(async (req, res) => {
     // authority held now: a role taken away in the meantime changes nothing. Restore reads its own upload.
     if (p.startsWith('/api/admin/') && p !== RESTORE_ROUTE && !['GET', 'HEAD'].includes(req.method)) {
       if (!requireAdmin(req, res)) return;
-      ADMIN_BODIES.set(req, await readBody(req));
+      ADMIN_BODIES.set(req, await readBody(req, undefined, { strict: true }));
     }
     if (p === CONFIRM_ROUTE) return await confirmAdminLogin(req, res, ADMIN_BODIES.get(req));
     if (p.startsWith('/api/admin/') && needsConfirmedLogin(req.method, p, ADMIN_BODIES.get(req), isColleague) && !isConfirmed(req)) {
@@ -4583,13 +4590,16 @@ const server = http.createServer(async (req, res) => {
         if (openFlight) return json(res, 409, { error: 'Cancel or finish its Day 1 flights before deleting the Final Day.' });
       }
       if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
-      if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
-      else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
+      // Refunds and the closing are saved together: an event is never refunded and still open.
+      inAdminTransaction(() => {
+        if (t.chip_economy) organizerChipEvents.cancelEvent({ organizerId: u.id, tournamentId: id });
+        else { refundCancelledTournament(t, `Cancelled ${t.name}`); refundSetupFee(t); }
+        if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
+          db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
+        else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
+        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
+      });
       disposeTournamentRoom(id, { force: true });
-      if (usesFormatPlayWallet(t) || isShortDeckBounty(t) || hasTournamentHistory(id))
-        db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(id);
-      else db.prepare('DELETE FROM tournaments WHERE id = ?').run(id);
-      db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(u.login, 'delete_host_tournament', id);
       return json(res, 200, { ok: true });
     }
 
@@ -6222,6 +6232,8 @@ const server = http.createServer(async (req, res) => {
       const out = {};
       for (const r of rows) out[r.slot] = `/api/brand/${r.slot}?v=${encodeURIComponent(r.updated_at)}`;
       out.introSeconds = startupCardSeconds(getSetting);
+      const macApp = macAppUrl();
+      if (macApp) out.macApp = macApp;
       return json(res, 200, out);
     }
     if (p.startsWith('/api/brand/') && req.method === 'GET') {
@@ -6840,16 +6852,20 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id LIKE 'satellite:%'").get(b.id||''))return json(res,409,{error:'This event has reserved satellite seats; its terms and target must be preserved.'});
       if (b.delete) {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
-        refundCancelledTournament(event, 'Tournament cancelled');
-        if (event?.status === 'registering') refundSetupFee(event);
+        // Refunds and the closing are saved together: an event is never refunded and still open.
+        const archived = inAdminTransaction(() => {
+          refundCancelledTournament(event, 'Tournament cancelled');
+          if (event?.status === 'registering') refundSetupFee(event);
+          // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
+          const keep = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
+          if (keep)
+            db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
+          else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
+          db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, keep ? 'archive_tournament' : 'delete_tournament',
+            keep || !event ? `${b.id}${event ? `: ${event.name}` : ''}` : JSON.stringify({ id: b.id, name: event.name, deleted: event }));
+          return keep;
+        });
         disposeTournamentRoom(b.id, { force: true });
-        // An event anyone entered or played keeps its row: its hands, payments and results are found through it.
-        const archived = Boolean(event) && (usesFormatPlayWallet(event) || isShortDeckBounty(event) || hasTournamentHistory(b.id));
-        if (archived)
-          db.prepare("UPDATE tournaments SET enabled=0,status=CASE WHEN status IN ('registering','running') THEN 'cancelled' ELSE status END WHERE id=?").run(b.id);
-        else db.prepare('DELETE FROM tournaments WHERE id = ?').run(b.id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(a.login, archived ? 'archive_tournament' : 'delete_tournament',
-          archived || !event ? `${b.id}${event ? `: ${event.name}` : ''}` : JSON.stringify({ id: b.id, name: event.name, deleted: event }));
         return json(res, 200, { ok: true, archived });
       }
       if (!requireManagement(a, 'tournaments-manager', 'admin_tournament_configure', res)) return;
@@ -7188,6 +7204,7 @@ const server = http.createServer(async (req, res) => {
     res.end('Not found');
   } catch (err) {
     if (err && err.status) return json(res, err.status, { error: err.message, ...(err.code ? { code: err.code } : {}) });
+    if (err instanceof URIError) return json(res, 400, { error: 'This address could not be read.' });
     console.error('api error', p, err);
     json(res, 500, { error: 'internal error' });
   }

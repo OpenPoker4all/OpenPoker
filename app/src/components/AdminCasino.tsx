@@ -141,8 +141,8 @@ export function AdminCasino({ onDirtyChange }: { onDirtyChange: (isDirty: boolea
                     <tr key={key}>
                       <td><strong>{label}</strong></td>
                       <td><input type="checkbox" aria-label={`Enable ${label}`} checked={g.enabled} onChange={(e) => setCfg({ ...cfg, games: { ...cfg.games, [key]: { ...g, enabled: e.target.checked } } })} /></td>
-                      <td><input className="admin-input" type="number" min={1} max={100000000} value={g.minBet} onChange={(e) => setCfg({ ...cfg, games: { ...cfg.games, [key]: { ...g, minBet: Number(e.target.value) } } })} /></td>
-                      <td><input className="admin-input" type="number" min={1} max={100000000} value={g.maxBet} onChange={(e) => setCfg({ ...cfg, games: { ...cfg.games, [key]: { ...g, maxBet: Number(e.target.value) } } })} /></td>
+                      <td><input className="admin-input" type="number" aria-label={`${label}: minimum bet in cents`} min={1} max={100000000} value={g.minBet} onChange={(e) => setCfg({ ...cfg, games: { ...cfg.games, [key]: { ...g, minBet: Number(e.target.value) } } })} /></td>
+                      <td><input className="admin-input" type="number" aria-label={`${label}: maximum bet in cents`} min={1} max={100000000} value={g.maxBet} onChange={(e) => setCfg({ ...cfg, games: { ...cfg.games, [key]: { ...g, maxBet: Number(e.target.value) } } })} /></td>
                       <td>{st.entries.toLocaleString(appLocale())} ({st.entries24h})</td>
                       <td style={{ color: st.houseNet >= 0 ? '#7fe0a0' : '#ff9a9a' }}>{playMoney(st.houseNet)}</td>
                     </tr>
@@ -170,7 +170,7 @@ export function AdminCasino({ onDirtyChange }: { onDirtyChange: (isDirty: boolea
                       <td className="muted small">{s.id}</td>
                       <td className="muted small">{(s.bets || []).map((b: number) => playMoney(b)).join(', ')}</td>
                       <td>{s.topPrize ? playMoney(s.topPrize) : '—'}</td>
-                      <td><input type="checkbox" checked={on} onChange={() => toggleSlot(s.id)} /></td>
+                      <td><input type="checkbox" aria-label={`Enable ${s.name}`} checked={on} onChange={() => toggleSlot(s.id)} /></td>
                     </tr>
                   );
                 })}
@@ -193,7 +193,7 @@ export function AdminCasino({ onDirtyChange }: { onDirtyChange: (isDirty: boolea
                       <td>{pl.creator || '—'}</td>
                       <td>{Array.isArray(pl.rtpBounds) ? `${pl.rtpBounds[0]}%–${pl.rtpBounds[1]}%` : '—'}</td>
                       <td className="small">{rep ? `${rep.rtpPercent}% (${rep.withinBounds ? 'PASS' : 'WARN'})` : '—'}</td>
-                      <td><input type="checkbox" checked={on} onChange={() => togglePlugin(pl.id)} /></td>
+                      <td><input type="checkbox" aria-label={`Enable ${pl.name}`} checked={on} onChange={() => togglePlugin(pl.id)} /></td>
                       <td>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={async () => {
                           setBusy(true);

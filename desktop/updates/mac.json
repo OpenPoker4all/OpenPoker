@@ -1,4 +1,16 @@
 {
   "currentRelease": "1.2.0",
-  "releases": []
+  "releases": [
+    {
+      "version": "1.2.0",
+      "updateTo": {
+        "version": "1.2.0",
+        "name": "1.2.0",
+        "pub_date": "2026-12-30T22:25:33.218Z",
+        "url": "https://github.com/OpenPoker4all/OpenPoker/releases/download/desktop-v1.2.0/OpenPlayers-1.2.0-mac.zip",
+        "sha256": "db1dbf86060428baea74b642d3952f240b140169d6781213abdb33b5092225c8",
+        "size": 224608063
+      }
+    }
+  ]
 }

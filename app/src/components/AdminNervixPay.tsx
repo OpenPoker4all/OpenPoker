@@ -187,22 +187,10 @@ export function AdminNervixPay({ onOpenMarketplace }: { onOpenMarketplace?: () =
                   <span>Receipt Reconciliation Merchant ID (UUID)</span>
                   <input value={cfg.nervixpay_receipt_merchant} placeholder="Optional creator receipt merchant" onChange={(e) => setCfg({ ...cfg, nervixpay_receipt_merchant: e.target.value })} />
                 </label>
-                <label className="own-field">
-                  <span>Default settlement network</span>
-                  <select value={cfg.nervixpay_default_network} onChange={(e) => setCfg({ ...cfg, nervixpay_default_network: e.target.value as any })}>
-                    <option value="polygon">Polygon</option>
-                    <option value="bnb">BNB Chain</option>
-                    <option value="base">Base</option>
-                    <option value="arbitrum">Arbitrum</option>
-                  </select>
-                </label>
-                <label className="own-field">
-                  <span>Default token</span>
-                  <select value={cfg.nervixpay_default_token} onChange={(e) => setCfg({ ...cfg, nervixpay_default_token: e.target.value as any })}>
-                    <option value="USDC">USDC</option>
-                    <option value="USDT">USDT</option>
-                  </select>
-                </label>
+                <div className="own-field">
+                  <span>New payments</span>
+                  <strong>USDC on Polygon</strong>
+                </div>
               </div>
 
               <hr style={{ margin: '14px 0', borderColor: '#262830' }} />

@@ -117,7 +117,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
 
       <div className="own-toolbar">
         <input className="admin-input" placeholder="Search organizer, club name or slug…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
+        <select aria-label="Membership status" className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
           <option value="all">All organizers</option>
           <option value="attention">Needs help</option>
           <option value="active">Active membership</option>

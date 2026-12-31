@@ -116,13 +116,16 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
 });
 
 test('the original paid-only club entry still accepts its verified Polygon USDC receipt',async()=>{
-  const link='33333333-3333-4333-8333-333333333333',paymentId='44444444-4444-4444-8444-444444444444';
+  const link='33333333-3333-4333-8333-333333333333',bnbLink='55555555-5555-4555-8555-555555555555',paymentId='44444444-4444-4444-8444-444444444444';
   const mock=`import {DatabaseSync} from 'node:sqlite';globalThis.fetch=async url=>{
     if(url.endsWith('/verify'))return Response.json({merchant:{id:'fixture',blocked:false},credential:{mode:'live',scopes:['integrations:verify','payment_links:read','payment_links:write','payments:read']}});
+    const listed=(id,network,currencyToken,amount)=>Response.json({items:[{id,mode:'live',active:true,linkType:'embed',prices:[{network,currencyToken,amount,pricingMode:'fixed'}]}]});
+    if(url.endsWith('/payment-links?id=${link}'))return listed('${link}','polygon','USDC','1.00');
+    if(url.endsWith('/payment-links?id=${bnbLink}'))return listed('${bnbLink}','bnb','USDT','4.00');
     const db=new DatabaseSync(process.env.GGPOKER_DATA+'/ggpoker.db');const {reference}=db.prepare('select reference from club_entry_orders order by rowid desc limit 1').get();db.close();
     return Response.json({payment:{id:'${paymentId}',paymentLinkId:'${link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'1000000',amountReceivedBaseUnits:'1000000',transactionId:'paid-only-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'}});
   }`;
-  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link,300:'not-a-payment-id'})}});
+  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link,300:'not-a-payment-id',400:bnbLink})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');
   try{
     db.exec(`INSERT INTO organizer_billing_memberships VALUES(2,'organizer',1,'2099-01-01');
@@ -138,6 +141,9 @@ test('the original paid-only club entry still accepts its verified Polygon USDC 
     assert.equal((await s.post('/api/organizers/2/entry',{token,body:{}})).status,503);
     db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=300 WHERE owner_id=2').run();
     assert.equal(await offered(token),false,'a setting that is not a payment link is no offer');
+    assert.equal((await s.post('/api/organizers/2/entry',{token,body:{}})).status,503);
+    db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=400 WHERE owner_id=2').run();
+    assert.equal(await offered(token),false,'a link that cannot be paid in USDC on Polygon is no offer');
     assert.equal((await s.post('/api/organizers/2/entry',{token,body:{}})).status,503);
     db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=100 WHERE owner_id=2').run();
     db.prepare("UPDATE marketplace_publishers SET status='pending' WHERE id='creator'").run();

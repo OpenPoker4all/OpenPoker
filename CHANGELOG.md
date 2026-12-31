@@ -15,12 +15,28 @@
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
   Existing members keep their access, and payments already made in another coin still count.
 
+## Safer Admin forms
+
+- **One click, one change.** Clicking Save twice no longer creates a second table, tournament or mission, and an
+  announcement is sent once. A form without a name cannot be saved.
+- **A broken request changes nothing.** It is refused; before, it was read as empty and saved as a default table,
+  tournament, mission or promotion.
+- **New payments: USDC on Polygon.** The NervixPay page shows this instead of a network choice that had no effect.
+- **Screen readers** now name the casino switches and bet limits and the organizer and creator filters.
+
 ## Diamond plug-in for organizers
 
 - **Diamonds are now a free plug-in by DansiDanutz.** An organizer adds it to their club, accepts a seller statement,
   buys stock for 9,500 of their own Cash Chips per Diamond, and sets their own selling and optional buy-back price.
 - **Players deal only on their club's page.** The organizer approves every request. Diamonds have no use yet.
 - **Still off by default.** The plug-in is listed only on a server that sets `GGPOKER_DIAMONDS=on`.
+
+## Mac app download
+
+- **The Mac app updates itself.** Version 1.2.0 is the first release in the update feed, so installed apps are offered
+  every later one.
+- **The sign-in page can offer the Mac app** to browsers on a Mac.
+- **Operators:** nothing shows until you set `GGPOKER_MAC_APP_URL` to the `.dmg` of your own app and restart the server.
 
 ## Free chips for players
 
