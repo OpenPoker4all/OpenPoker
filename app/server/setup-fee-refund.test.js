@@ -74,6 +74,16 @@ test('the setup fee comes back once when an event is cancelled before it starts'
     assert.equal((await remove(played)).status, 200);
     assert.equal(await balance(), before - 1000, 'deleting a played event returns nothing');
 
+    const half = await plain();
+    db.exec("CREATE TRIGGER refuse_close BEFORE INSERT ON audit_log WHEN NEW.action IN ('delete_host_tournament','delete_tournament','archive_tournament') BEGIN SELECT RAISE(ABORT,'test'); END");
+    assert.equal((await cancel(half)).status, 500);
+    assert.equal((await remove(half)).status, 500);
+    db.exec('DROP TRIGGER refuse_close');
+    assert.equal(db.prepare('SELECT status FROM tournaments WHERE id=?').get(half).status, 'registering');
+    assert.equal(await balance(), before - 1500, 'a cancellation that could not be saved returns nothing yet');
+    assert.equal((await cancel(half)).status, 200);
+    assert.equal(await balance(), before - 1000);
+
     const stale = await plain();
     const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(stale).status;
     db.exec("CREATE TRIGGER refuse_refund BEFORE INSERT ON organizer_billing_ledger WHEN NEW.kind='setup_refund' BEGIN SELECT RAISE(ABORT,'test'); END");
