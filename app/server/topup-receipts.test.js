@@ -243,6 +243,53 @@ for (const [name, first, second] of [['the same ID', `nervixpay:${PAYMENT}`, PAY
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 }
+// An earlier version recorded a payment with the wrong amount or for the wrong account, then again correctly.
+for (const [name, wrongCents, wrongUser, cents = 1000] of [['amount', 2000, 2], ['smaller amount', 1000, 2, 2000], ['account', 1000, 3], ['account and amount', 2000, 3]]) for (const correctedFirst of [false, true]) {
+  test(`a payment corrected after a wrong ${name} is not credited again under another reference${correctedFirst ? ', with the correct record first' : ''}`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topup-')), path = join(dir, 'test.db');
+    try {
+      let f = open(path);
+      const wrong = () => oldRow(f.db, PAYMENT, wrongCents, wrongUser), corrected = () => oldRow(f.db, `corrected ${PAYMENT}`, cents);
+      for (const add of correctedFirst ? [corrected, wrong] : [wrong, corrected]) add();
+      f.db.close(); f = open(path); f.db.close(); f = open(path);
+      const hand = (reference, hash) => f.hand(reference, hash, { amountCents: cents });
+      const held = () => [f.balance(2), f.balance(3)], before = held();
+      for (const [reference, hash] of [['receipt number 42', HASH], ['receipt number 42'], [PAYMENT, HASH], [PAYMENT], [`nervixpay:${PAYMENT}`, HASH], [HASH]]) {
+        tryCredit(() => hand(reference, hash)); tryCredit(() => f.message(PAYMENT, hash, { amountCents: cents }));
+        assert.deepEqual(held(), before, `${reference}, ${hash ? 'with' : 'without'} the hash`);
+      }
+      // A different payment of the same amount is still possible: record the named receipt again with its hash.
+      if (!correctedFirst) assert.throws(() => hand(OTHER, OTHER_HASH), (error) => error.code === 'topup_possible_duplicate' && error.message.includes(`receipt corrected ${PAYMENT} again`));
+      hand(`corrected ${PAYMENT}`, HASH);
+      assert.deepEqual(held(), before, 'recording an old receipt again adds nothing');
+      hand(OTHER, OTHER_HASH);
+      assert.deepEqual(held(), [before[0] + cents, before[1]]);
+      for (const reference of ['receipt number 42', PAYMENT, HASH]) tryCredit(() => hand(reference, HASH));
+      f.db.close(); f = open(path);
+      tryCredit(() => hand('receipt number 43', HASH));
+      assert.deepEqual(held(), [before[0] + cents, before[1]]);
+      f.db.close();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+test('two old records of one payment that differ in amount or account can each be recorded again with its hash', () => {
+  const [ten, twenty, maker, both] = [[1000, 2], [2000, 2], [1000, 3], [2000, 3]];
+  const names = [[PAYMENT, `corrected ${PAYMENT}`], [`nervixpay:${PAYMENT}`, PAYMENT], ['Receipt 42', 'receipt 42']];
+  for (const pair of [[ten, twenty], [twenty, ten], [ten, maker], [maker, ten], [twenty, maker], [both, ten]]) for (const [one, two] of names) for (const secondFirst of [false, true]) {
+    const f = open(), rows = [[one, ...pair[0]], [two, ...pair[1]]];
+    for (const row of rows) oldRow(f.db, ...row);
+    createOrganizerBilling({ db: f.db, now: () => NOW, mode: 'enforce' });
+    const held = () => [f.balance(2), f.balance(3)], before = held(), add = (reference, hash, [, amountCents, userId]) => f.hand(reference, hash, { amountCents, userId });
+    const again = secondFirst ? rows.toReversed() : rows;
+    for (const row of [...again, ...again]) add(row[0], HASH, row);
+    assert.deepEqual(held(), before, 'recording an old receipt again adds nothing');
+    for (const row of rows) tryCredit(() => add('unrelated', HASH, row));
+    assert.deepEqual(held(), before, 'nor does the same payment under an unrelated reference');
+    add(OTHER, OTHER_HASH, rows[0]); add('one more', `0x${'ef'.repeat(32)}`, rows[1]);
+    assert.equal(held()[0] + held()[1], 2 * (before[0] + before[1]), 'other payments of both amounts are accepted');
+  }
+});
+
 /** Whether a repeat is accepted as known or refused, it must not add credits; the balance check follows. */
 function tryCredit(add) { try { add(); } catch (error) { assert.equal(error.status, 409); } return 'nothing'; }
 

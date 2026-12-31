@@ -44,19 +44,22 @@ const link = (db, keys, id) => { for (const key of keys) db.prepare('INSERT OR I
 const matching = (db, keys) => db.prepare(`SELECT DISTINCT r.* FROM topup_receipts r JOIN topup_receipt_keys k ON k.receipt_id=r.id
   WHERE k.key IN (${keys.map(() => '?').join(',')}) ORDER BY r.id`).all(...keys);
 const setHash = (db, receipt, hash) => { if (hash && !receipt.transaction_hash) db.prepare('UPDATE topup_receipts SET transaction_hash=? WHERE id=?').run(hash, receipt.id); };
+const sameCredit = (receipt, { account, amountCents }) => receipt.account === account && receipt.amount_cents === amountCents;
+const receiptOf = (row) => row.ledger_reference.replace(/^(topup|funding):/, '');
 /** Marks a ledger row whose payment another receipt already stands for. */
 const rowKey = (ledgerReference) => `ledger:${ledgerReference}`;
 
 /**
  * Bring in top-ups recorded without receipts, by an earlier version. `rows` have account, userId, amountCents,
- * ledgerReference, reference and createdAt. Reads the ledger only; a payment it holds twice gets one receipt.
+ * ledgerReference, reference and createdAt. Reads the ledger only. A payment it holds twice gets one receipt; one
+ * recorded wrongly and then corrected keeps a receipt for each account and amount, so neither is credited again.
  */
 export function importTopups(db, rows) {
   const known = db.prepare('SELECT 1 FROM topup_receipts WHERE ledger_reference=? UNION ALL SELECT 1 FROM topup_receipt_keys WHERE key=?');
   for (const row of rows) {
     if (known.get(row.ledgerReference, rowKey(row.ledgerReference))) continue;
     const keys = referenceKeys(row.reference), hash = hashIn(keys);
-    const [same] = matching(db, keys);
+    const same = matching(db, keys).find(receipt => sameCredit(receipt, row));
     if (same) { link(db, [...keys, rowKey(row.ledgerReference)], same.id); setHash(db, same, hash); }
     else store(db, { ...row, hash, signed: false }, keys);
   }
@@ -71,13 +74,20 @@ export function claimTopup(db, { account, userId, amountCents, ledgerReference, 
   const typed = referenceKeys(reference);
   const hash = transactionKey(transactionId) ?? hashIn(typed);
   const keys = [...new Set([...typed, hash].filter(Boolean))];
-  const matches = matching(db, keys);
+  let matches = matching(db, keys);
   if (matches.length) {
+    // An old receipt recorded again. The payment may also stand under another account or amount, written down wrongly
+    // before it was corrected; a record whose reference names the same payment is no conflict.
+    const own = signed ? null : db.prepare('SELECT * FROM topup_receipts WHERE ledger_reference=?').get(ledgerReference);
+    if (own && sameCredit(own, { account, amountCents })) {
+      const samePayment = row => referenceKeys(receiptOf(row)).some(key => typed.includes(key));
+      matches = [own, ...matches.filter(row => row.id !== own.id && (sameCredit(row, { account, amountCents }) || !samePayment(row)))];
+    }
     const [old, ...others] = matches;
     const hashes = new Set([hash, ...matches.map(row => row.transaction_hash)].filter(Boolean));
     // Recording an old receipt again with its hash can show that an earlier version credited one payment twice.
     const oldAgain = !signed && matches.some(row => row.ledger_reference === ledgerReference);
-    if (matches.some(row => row.account !== account || row.amount_cents !== amountCents) || hashes.size > 1
+    if (matches.some(row => !sameCredit(row, { account, amountCents })) || hashes.size > 1
       || (others.length && !oldAgain)) fail(conflict, 409, 'reference_conflict');
     for (const other of others) {
       db.prepare('UPDATE topup_receipt_keys SET receipt_id=? WHERE receipt_id=?').run(old.id, other.id);
@@ -93,7 +103,7 @@ export function claimTopup(db, { account, userId, amountCents, ledgerReference, 
   const doubt = db.prepare(`SELECT * FROM topup_receipts WHERE user_id=? AND amount_cents=?
     AND NOT (transaction_hash IS NOT NULL AND ? IS NOT NULL) AND NOT (signed=1 AND ?=1) ORDER BY id LIMIT 1`).get(userId, amountCents, hash, signed ? 1 : 0);
   if (doubt) {
-    const receipt = doubt.ledger_reference.replace(/^(topup|funding):/, ''), day = doubt.created_at.slice(0, 10);
+    const receipt = receiptOf(doubt), day = doubt.created_at.slice(0, 10);
     fail(doubt.transaction_hash
       ? `The same amount was already added on ${day} (receipt ${receipt}). Add the transaction hash of this payment to show that it is a different one.`
       : `The same amount was already added on ${day} (receipt ${receipt}). If this is a different payment, first record receipt ${receipt} again with its own transaction hash. That adds no credits. Then record this one with its hash.`,
