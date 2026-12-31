@@ -21,6 +21,8 @@
 
 - **Marketplace payment notices** now accept NervixPay's current signature, which also covers the event and delivery
   headers. The older form still works.
+- **Marketplace payments that arrive long after a checkout ended** are now shown to an administrator for review in
+  Admin > NervixPay. Nothing is delivered or refunded automatically.
 - **Operators:** if a proxy filters headers, let `X-NervixPay-Event` and `X-NervixPay-Delivery` through.
 - **Payment tests** run offline against a simulated NervixPay. See `docs/PAYMENT-TESTING.md`.
 

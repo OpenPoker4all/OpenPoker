@@ -4,6 +4,8 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createMarketplaceAutomation } from './marketplace-automation.js';
+import { createMarketplaceCommerce } from './marketplace-commerce.js';
 import { sleep } from './test-helpers.js';
 import { CLUB_FEE_CENTS, OPERATOR_SECRET, openShop } from '../tools/nervixpay-sim/kit.mjs';
 
@@ -189,6 +191,46 @@ test('late: money sent in time still counts when the news arrives after the chec
   is(await shop.notify(sim.notice(market.pay(sale, { paidAt: Date.now() - 5 * MINUTE }))), 200);
   assert.equal(await club.member(entry.player), true);
   soldOnce(sale);
+});
+
+test('late: a payment page paid days after its order ended is kept for a refund', async () => {
+  const sale = await newSale(), refunded = await newSale();
+  is(await shop.notify(sim.notice(market.pay(refunded))), 200);
+  is(await market.refund(refunded, `0xrefund-${refunded.id}`), 200);
+  for (const order of [sale, refunded]) { market.age(order, 40 * DAY); market.pay(order); }
+  await shop.reconcile(); await shop.reconcile();
+  assert.equal(market.status(sale), 'payment_review'); notSold(sale);
+  assert.equal(market.status(refunded), 'refunded'); notSold(refunded);
+  assert.deepEqual((await market.unmatched(refunded)).map((row) => row.problem), ['second_payment']);
+  is(await market.refund(sale, `0xrefund-${sale.id}`), 200);
+  assert.equal(market.status(sale), 'refunded');
+});
+
+test('late: a payment made in time but first seen days later waits for an administrator', async () => {
+  const sale = await newSale(), wrong = await newSale();
+  market.age(sale, 3 * DAY); market.age(wrong, 3 * DAY);
+  const payment = market.pay(sale, { paidAt: Date.now() - 3 * DAY + MINUTE });
+  market.pay(wrong, { paidAt: Date.now() - 3 * DAY + MINUTE, amountReceivedBaseUnits: '5000000' });
+  await shop.reconcile(); await shop.reconcile();
+  notSold(sale); notSold(wrong);
+  assert.deepEqual((await market.unmatched(sale)).map((row) => [row.payment_id, row.problem]), [[payment.id, 'seen_late']]);
+  assert.deepEqual((await market.unmatched(wrong)).map((row) => row.problem), ['wrong_payment']);
+});
+
+test('late: the regular check looks at long-ended orders every five minutes, not every time', async () => {
+  const sale = await newSale();
+  market.age(sale, 3 * DAY);
+  let time = Date.now(), reads = 0;
+  const merchant = shop.creatorMerchant.id, reader = createMarketplaceAutomation({ db: shop.db, commerce: createMarketplaceCommerce({ db: shop.db }),
+    receiptMerchant: merchant, resolvePublisherConnection: () => ({ merchantId: merchant, token: 'fixture' }), now: () => time,
+    fetchImpl: async () => { reads++; return Response.json({ items: [] }); } });
+  // Orders of the other scenarios are still open now, but not two days later.
+  time += 2 * DAY;
+  await reader.reconcileCreatorPayments(); await reader.reconcileCreatorPayments();
+  assert.equal(reads, 1);
+  time += 5 * MINUTE;
+  await reader.reconcileCreatorPayments();
+  assert.equal(reads, 2);
 });
 
 test('late: a checkout nobody paid gives nothing', async () => {

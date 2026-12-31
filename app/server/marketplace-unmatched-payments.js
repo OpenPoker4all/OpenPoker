@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Marketplace payments that arrived for one of our orders but could not be applied to it: a wrong
-// amount or coin, or a second payment. The money is in the creator's wallet, so the platform cannot
+// amount or coin, a second payment, or one first seen long after its order ended. The money is in the creator's wallet, so the platform cannot
 // send it back itself; it keeps the evidence so that an administrator can arrange the refund.
 import { receivedCents } from './club-payment-review.js';
 
@@ -14,13 +14,13 @@ export function recordUnmatchedPayment(input) {
   catch { console.error('A marketplace payment that requires review could not be recorded'); return false; }
 }
 
-function keepRecord({ db, orderId, payment, actor, now = Date.now }) {
+function keepRecord({ db, orderId, payment, problem: known, actor, now = Date.now }) {
   const paymentId = word(payment.id, 80), transactionId = word(payment.transactionId, 200);
   const amount = payment.amountReceivedBaseUnits;
   if (!paymentId || !transactionId || typeof amount !== 'string' || !/^[1-9]\d{0,35}$/.test(amount)) return false;
   if (db.prepare("SELECT 1 FROM marketplace_payments WHERE provider='nervixpay' AND payment_id=?").get(paymentId)
     || db.prepare("SELECT 1 FROM marketplace_commerce_events WHERE action=? AND json_extract(detail,'$.payment_id')=?").get(ACTION, paymentId)) return false;
-  const problem = db.prepare('SELECT 1 FROM marketplace_payments WHERE order_id=?').get(orderId) ? 'second_payment' : 'wrong_payment';
+  const problem = db.prepare('SELECT 1 FROM marketplace_payments WHERE order_id=?').get(orderId) ? 'second_payment' : known ?? 'wrong_payment';
   const detail = { order_id: orderId, payment_id: paymentId, transaction_id: transactionId, network: word(payment.network, 80),
     token: word(payment.currencyToken, 80), amount_base_units: amount, paid_at: word(payment.paidAt, 40), problem };
   db.prepare('INSERT INTO marketplace_commerce_events(actor,action,detail,created_at) VALUES (?,?,?,?)')

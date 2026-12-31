@@ -389,7 +389,7 @@ export function createAdminNervixPayRoutes({
         let creatorError = null;
         let clubError = null;
         if (marketplaceAutomation?.reconcileCreatorPayments) {
-          try { creatorSettled = Number(await marketplaceAutomation.reconcileCreatorPayments()) || 0; }
+          try { creatorSettled = Number(await marketplaceAutomation.reconcileCreatorPayments({ allOrders: true })) || 0; }
           catch (err) { creatorError = err?.message || 'Creator reconciliation failed'; }
         }
         if (typeof reconcileClubEntries === 'function') {

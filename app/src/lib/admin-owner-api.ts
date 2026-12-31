@@ -88,7 +88,7 @@ export type ClubPaymentReview = {
 
 export type UnmatchedMarketplacePayment = {
   id: number; found_at: string; order_id: string; payment_id: string; transaction_id: string; network: string | null; token: string | null;
-  amount_base_units: string; paid_at: string | null; problem: 'second_payment' | 'wrong_payment'; received_cents: number | null;
+  amount_base_units: string; paid_at: string | null; problem: 'second_payment' | 'wrong_payment' | 'seen_late'; received_cents: number | null;
   product_id: string | null; price_cents: number | null; buyer_login: string | null; creator_name: string | null;
 };
 

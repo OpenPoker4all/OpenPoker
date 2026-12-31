@@ -22,6 +22,7 @@ export function AdminUnmatchedPayments({ payments }: { payments: UnmatchedMarket
                 <div className="muted small">{chain(p.network)} · {fmtLocalDate(p.paid_at || p.found_at)}</div>
                 <div className="muted small" style={{ overflowWrap: 'anywhere' }}>{p.transaction_id}</div></td>
               <td>{p.problem === 'second_payment' ? 'Paid again for an order that was already paid.'
+                : p.problem === 'seen_late' ? 'Paid in time, but found more than a day after the checkout ended, so no access was given.'
                 : `The amount or coin does not match the ${p.price_cents === null ? '' : `${usd(p.price_cents)} `}checkout, so no access was given.`}</td>
             </tr>
           ))}
