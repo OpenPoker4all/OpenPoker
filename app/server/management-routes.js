@@ -107,7 +107,7 @@ export function createManagementRoutes({ db, commerce, policy, billing, json, re
             const body = bodyFields(await readBody(req), ['status', 'reason']);
             result = { publisher: commerce.reviewPublisher({ ...body, publisherId, actor: actor.login }) };
           } else if (publisherAction[2] === 'credits') {
-            const body = bodyFields(await readBody(req), ['amountCents', 'reference', 'kind']);
+            const body = bodyFields(await readBody(req), ['amountCents', 'reference', 'kind', 'transactionId']);
             result = { balance: commerce.creditPublisher({ ...body, publisherId, actor: actor.login }) };
           } else {
             bodyFields(await readBody(req), []);

@@ -15,13 +15,19 @@ import { isTableDestination, marketplaceAuthDestination, signInJoinsClub } from 
 import { accountIdentity } from '../lib/accountHub';
 import { MIN_PASSWORD_LENGTH, signupNames } from '../lib/signupNames';
 import { landingRoute } from '../lib/phoneNav';
-import { appOfferCaption, detectPlatform, isStandalone } from '../lib/install';
+import { appOfferCaption, detectPlatform, isStandalone, onMacBrowser } from '../lib/install';
 import { InstallApp } from './InstallApp';
 import { CreatorCredit } from '../components/brand/CreatorCredit';
 
 const PhoneIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
     <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" /><path d="M10.5 5.3h3" /><path d="M12 12.2v4.6m0 0-2-2m2 2 2-2" />
+  </svg>
+);
+
+const LaptopIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4.5" y="4.5" width="15" height="10.5" rx="1.8" /><path d="M2.5 18.5h19" /><path d="M12 7.2v4.6m0 0-2-2m2 2 2-2" />
   </svg>
 );
 
@@ -77,6 +83,7 @@ export function Login() {
   const [phoneForm, setPhoneForm] = useState(false);
   // "Get the app" opens the install screen over the splash; hidden when already running as the app.
   const [showInstall, setShowInstall] = useState(false);
+  const macApp = onMacBrowser() ? brand.macApp : '';
   const appCaption = appOfferCaption(detectPlatform(), isStandalone());
   const [loginId, setLoginId] = useState(() => {
     try { return localStorage.getItem('ggpoker.rememberLogin') || ''; } catch { return ''; }
@@ -341,6 +348,13 @@ export function Login() {
             <button type="button" className="login2-demo" onClick={seed}>Use demo account (DansiDanutz)</button>
           )}
           </>}
+
+          {macApp && (
+            <a className="login2-mac-app" href={macApp}>
+              <LaptopIcon />
+              <span><b>Get the app</b><small>macOS 13+</small></span>
+            </a>
+          )}
 
           <CreatorCredit className="login2-card-credit" withNews />
           <p className="login2-foot-note">18+ only. Demo balances have no cash value. Organizer games have separate balances and terms.</p>

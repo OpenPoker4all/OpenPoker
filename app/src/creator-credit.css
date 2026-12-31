@@ -15,6 +15,14 @@
 .ls-credit { margin-top: 28px; animation: ls-in .6s ease-out .1s both; }
 .login2-splash-credit { margin-top: 18px; align-self: center; }
 .login2-card-credit { display: flex; width: fit-content; margin: 14px auto 0; }
+.login2-mac-app {
+  display: flex; width: fit-content; min-height: 44px; margin: 14px auto 0; padding: 6px 18px; align-items: center; gap: 10px;
+  border-radius: 99px; border: 1px solid rgba(240, 200, 110, .45); color: #ffe2a6; text-decoration: none;
+}
+.login2-mac-app:hover { background: rgba(224, 176, 96, .14); border-color: #e0b060; }
+.login2-mac-app span { display: grid; }
+.login2-mac-app b { font-size: 13.5px; }
+.login2-mac-app small { color: #d8cfc0; font-size: 11.5px; }
 
 /* Tappable badge (login) with a news dot, and the news card it opens (CreatorNews.tsx). */
 .creator-credit-btn { font: inherit; cursor: pointer; transition: transform .15s ease, border-color .2s ease; }

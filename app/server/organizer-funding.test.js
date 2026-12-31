@@ -191,6 +191,17 @@ test('a clearance flag cannot release linked escrow, even after checkout is disa
  assert.equal(f.db.prepare("SELECT count(*) n FROM organizer_chip_journals WHERE kind='funding_cancel'").get().n,0);
 });
 
+test('a genuinely second payment for a second request still credits the player',()=>{
+ const f=fixture();
+ for(const [n,id,tx] of [[1,PAYMENT.id,'0xfirst'],[2,'33333333-3333-4333-8333-333333333333','0xsecond']]){
+  const r=f.funding.create({userId:2,organizerId:1,amount:10000,key:`request-${n}`}),offer=f.funding.offer({userId:1,id:r.id,feeCents:2500});
+  f.funding.attachLink({userId:1,id:r.id,paymentLinkId:LINK});
+  const payment={...PAYMENT,id,transactionId:tx,customerReference:offer.reference,paymentLinkId:LINK};
+  for(const actor of [2,1,2])f.funding.settle({userId:actor,id:r.id,payment});
+  assert.equal(f.chips.balance(1,2),n*10000);
+ }
+});
+
 test('BNB USDC funding credits 10,000 chips once across participant retries and rejects receipt reuse',()=>{
  const f=fixture(),r=f.funding.create({userId:2,organizerId:1,amount:10000,key:'bnb-usdc-funding'});
  const offer=f.funding.offer({userId:1,id:r.id,feeCents:100});f.funding.attachLink({userId:1,id:r.id,paymentLinkId:LINK});
@@ -207,6 +218,9 @@ test('BNB USDC funding credits 10,000 chips once across participant retries and 
  const reused={...receipt,customerReference:offer2.reference};
  assert.throws(()=>f.funding.settle({userId:2,id:second.id,payment:reused}),e=>e.code==='provider_payment_conflict');
  assert.throws(()=>f.funding.settle({userId:2,id:second.id,payment:{...reused,id:'44444444-4444-4444-8444-444444444444'}}),e=>e.code==='transaction_conflict');
+ // The same payment in other letter case is still the same payment.
+ assert.throws(()=>f.funding.settle({userId:2,id:second.id,payment:{...reused,id:'44444444-4444-4444-8444-444444444444',transactionId:receipt.transactionId.toUpperCase()}}),e=>e.code==='transaction_conflict');
+ assert.throws(()=>f.funding.settle({userId:2,id:r.id,payment:{...receipt,transactionId:receipt.transactionId.toUpperCase()}}),e=>e.code==='receipt_conflict');
  assert.equal(f.chips.balance(1,2),10000);
 });
 

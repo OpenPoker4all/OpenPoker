@@ -101,7 +101,7 @@ export function AdminCreators({ onSelectUser }: { onSelectUser?: (userId: number
 
       <div className="own-toolbar">
         <input className="admin-input" placeholder="Search creator, publisher or merchant ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
+        <select aria-label="Creator status" className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
           <option value="all">All creators</option>
           <option value="attention">Needs help</option>
           <option value="approved">Approved publisher</option>

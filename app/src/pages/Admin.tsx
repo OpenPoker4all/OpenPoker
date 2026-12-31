@@ -224,6 +224,9 @@ export function Admin() {
     setLocal(value);
   };
   const draftDirty = editing && editing.kind !== 'tourneyAudit' && JSON.stringify(local) !== initialDraft;
+  // Without a name the server would show players its own placeholder.
+  const isUnnamed = Boolean(editing) && ['table', 'tourney', 'mission'].includes(editing.kind)
+    && !String((editing.kind === 'mission' ? local.title : local.name) ?? '').trim();
   const formDirty = sectionDirty || draftDirty;
   const closeDraft = () => {
     if (!draftDirty || window.confirm(t('Leave without saving your changes?'))) setEditing(null);
@@ -471,10 +474,22 @@ export function Admin() {
   /** One window at a time, so a person opened from a record is not hidden behind it. */
   const openPlayer = useCallback((id: number) => { setRecord(null); setHandView(null); setPlayerDrawerId(id); }, []);
 
+  // One change at a time: a second click before the first answer would send it again, and create a second table, event or mission.
+  const sending = useRef(false);
+  const [isSending, setIsSending] = useState(false);
+  const once = async (work: () => Promise<unknown>) => {
+    if (sending.current) return;
+    sending.current = true; setIsSending(true);
+    try { await work(); } finally { sending.current = false; setIsSending(false); }
+  };
+
   /** Runs one admin action and reloads; a refusal is always shown. */
   const attempt = async (title: string, work: () => Promise<unknown>) => {
-    try { await work(); toast({ kind: 'success', title }); }
-    catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+    if (sending.current) return;
+    await once(async () => {
+      try { await work(); toast({ kind: 'success', title }); }
+      catch (e: any) { toast({ kind: 'error', title: 'Failed', body: e.message }); }
+    });
     await loadAll();
   };
 
@@ -739,14 +754,13 @@ export function Admin() {
                         <b style={{ color: '#e8e8ee' }}>{l.name}</b>
                         <div className="muted small">{l.players} seated · hand #{l.hand} · {l.street}</div>
                       </div>
-                      <button className="btn btn-ghost btn-sm" onClick={async () => {
+                      <button className="btn btn-ghost btn-sm" disabled={isSending} onClick={() => void once(async () => {
                         if (!window.confirm(`Close "${l.name}" and cash out every player?`)) return;
                         try {
-                          const res = await fetch(`/api/admin/live/${encodeURIComponent(l.id)}/close`, { method: 'POST', headers: { authorization: `Bearer ${getToken()}` } });
-                          if (!res.ok) throw new Error(`Close failed (${res.status})`);
+                          await api.admin.closeLiveTable(l.id);
                           await loadAll(); toast({ kind: 'info', title: 'Table closed', body: l.name });
                         } catch (e: any) { toast({ kind: 'error', title: 'Close failed', body: e.message }); }
-                      }}>Close</button>
+                      })}>Close</button>
                     </div>
                   ))}
                   {(liveTables?.length ?? 0) > LIVE_PREVIEW && <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => setShowAllLive((v) => !v)}>{showAllLive ? 'Show fewer' : `Show all ${stats.live.length}`}</button>}
@@ -1294,7 +1308,7 @@ export function Admin() {
                 <p className="muted small">Send a message to the lobby chat. Every player there sees it.</p>
                 <div className="row">
                   <input className="admin-input" style={{ flex: 1 }} placeholder="Announcement text…" value={notice} onChange={(e) => setNotice(e.target.value)} />
-                  <button className="btn btn-red" onClick={async () => { if (!notice.trim()) return; try { await api.admin.chat(notice); setNotice(''); toast({ kind: 'success', title: 'Announcement sent' }); } catch (e: any) { toast({ kind: 'error', title: 'Announcement not sent', body: e.message }); } }}>Send</button>
+                  <button className="btn btn-red" disabled={isSending || !notice.trim()} onClick={() => void once(async () => { try { await api.admin.chat(notice); setNotice(''); toast({ kind: 'success', title: 'Announcement sent' }); } catch (e: any) { toast({ kind: 'error', title: 'Announcement not sent', body: e.message }); } })}>Send</button>
                 </div>
               </div>
             </>
@@ -1378,12 +1392,13 @@ export function Admin() {
               <button className="btn btn-dark" onClick={closeDraft}>{editing.kind === 'tourneyAudit' ? 'Close' : 'Cancel'}</button>
               {editing.kind !== 'tourneyAudit' && <button
                 className="btn btn-red"
-                onClick={() => {
-                  if (editing.kind === 'table') saveTable();
-                  else if (editing.kind === 'tourney') saveTourney();
-                  else if (editing.kind === 'satelliteTarget') bindSatelliteTarget();
-                  else if (editing.kind === 'mission') saveMission();
-                }}
+                disabled={isSending || isUnnamed}
+                onClick={() => void once(async () => {
+                  if (editing.kind === 'table') await saveTable();
+                  else if (editing.kind === 'tourney') await saveTourney();
+                  else if (editing.kind === 'satelliteTarget') await bindSatelliteTarget();
+                  else if (editing.kind === 'mission') await saveMission();
+                })}
               >Save</button>}
             </div>
           </div>

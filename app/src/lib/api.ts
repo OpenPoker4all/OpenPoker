@@ -359,7 +359,7 @@ export const api = {
   setAvatar: (avatar: string) => request('/api/me/avatar', { method: 'POST', body: JSON.stringify({ avatar }) }),
   lobby: () => request<any>('/api/lobby'),
   tv: () => request<{ tables: TvTable[] }>('/api/tv'),
-  brand: () => request<{ logo?: string; promo?: string; intro?: string; introWide?: string; introSeconds?: number }>('/api/brand'),
+  brand: () => request<{ logo?: string; promo?: string; intro?: string; introWide?: string; introSeconds?: number; macApp?: string }>('/api/brand'),
   tournaments: () => request<{ tournaments: any[]; registered: string[] }>('/api/tournaments'),
   sundayCrownUpcoming: () => request<{ editions: NetworkCrown[]; viewerId: number | null }>('/api/sunday-crown/upcoming'),
   invitationTerms: (id: string, invite: string) => request<{ id: string; name: string; buyin: number; fee: number; chip_economy: number; n_stacks: number; starting_stack: number }>(`/api/tournaments/${encodeURIComponent(id)}/invitation`, { method: 'POST', body: JSON.stringify({ invite }) }),
@@ -439,6 +439,7 @@ export const api = {
   rewardsDaily: () => request<{ claimed: boolean; amount: number }>('/api/rewards/daily'),
   spin: () => request<any>('/api/rewards/spin', { method: 'POST' }),
   admin: {
+    closeLiveTable: (id: string) => request<{ ok: true }>(`/api/admin/live/${encodeURIComponent(id)}/close`, { method: 'POST' }),
     reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>
       request<{ reports: AdminReport[]; total: number }>(`/api/admin/reports?status=${status}&limit=${limit}&offset=${offset}`),
     hands: (filters: Partial<AdminHandFilters> & { before?: number; limit?: number } = {}) => {

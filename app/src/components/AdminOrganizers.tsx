@@ -23,7 +23,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
   const [memDays, setMemDays] = useState('30');
   const [memReason, setMemReason] = useState('');
   const [clubForm, setClubForm] = useState({ name: '', description: '', entryFeeUsd: '0', chipUnit: 'PTS', chipUnitNote: '', slug: '', reason: '' });
-  const [creditForm, setCreditForm] = useState({ amountUsd: '', reference: '', verified: false });
+  const [creditForm, setCreditForm] = useState({ amountUsd: '', reference: '', transactionId: '', verified: false });
   const [dmText, setDmText] = useState('');
   const [crownForm, setCrownForm] = useState({ firstSunday: '', reason: '' });
   const [memberReason, setMemberReason] = useState('');
@@ -117,7 +117,7 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
 
       <div className="own-toolbar">
         <input className="admin-input" placeholder="Search organizer, club name or slug…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
+        <select aria-label="Membership status" className="admin-input" value={status} onChange={(e) => setStatus(e.target.value as any)}>
           <option value="all">All organizers</option>
           <option value="attention">Needs help</option>
           <option value="active">Active membership</option>
@@ -248,13 +248,14 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
                         if (!creditForm.verified) return;
                         const cents = Math.round(Number(creditForm.amountUsd) * 100);
                         void runAction('Service credits recorded', async () => {
-                          await organizerBillingApi.credit(org.userId, cents, creditForm.reference.trim());
-                          setCreditForm({ amountUsd: '', reference: '', verified: false });
+                          await organizerBillingApi.credit(org.userId, cents, creditForm.reference.trim(), creditForm.transactionId.trim());
+                          setCreditForm({ amountUsd: '', reference: '', transactionId: '', verified: false });
                         });
                       }}>
                         <div className="own-form-grid">
                           <label className="own-field"><span>USD amount</span><input required type="number" min={0.01} step={0.01} value={creditForm.amountUsd} onChange={(e) => setCreditForm({ ...creditForm, amountUsd: e.target.value, verified: false })} /></label>
                           <label className="own-field"><span>Provider receipt ref</span><input required value={creditForm.reference} onChange={(e) => setCreditForm({ ...creditForm, reference: e.target.value, verified: false })} /></label>
+                          <label className="own-field"><span>Transaction hash</span><input required placeholder="0x…" pattern="\s*0[xX][0-9a-fA-F]{64}\s*" title="0x followed by 64 characters" autoComplete="off" value={creditForm.transactionId} onChange={(e) => setCreditForm({ ...creditForm, transactionId: e.target.value, verified: false })} /></label>
                         </div>
                         <label className="row muted small" style={{ gap: 6, marginTop: 8 }}>
                           <input type="checkbox" required checked={creditForm.verified} onChange={(e) => setCreditForm({ ...creditForm, verified: e.target.checked })} />
