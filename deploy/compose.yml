@@ -27,6 +27,9 @@ services:
       GGPOKER_ADMIN_ORIGIN: https://localhost:5197
       GGPOKER_ALLOWED_HOSTS: www.dangg.live,openplayers.live,www.openplayers.live,${GGPOKER_ALLOWED_HOSTS:-}
       OPENPLAYERS_TENANT_DOMAIN: openplayers.live
+      # Password reset by email. It stays off until .env has RESEND_API_KEY.
+      OPENPLAYERS_LINK_ORIGIN: https://openplayers.live
+      OPENPLAYERS_MAIL_FROM: OpenPlayers <no-reply@openplayers.live>
       # Keep registering, late-reg and running bot demo tournaments for every game,
       # plus recurring 30-minute bot-filled Play Money tournaments.
       GGPOKER_SHOWCASE_TOURNAMENTS: "1"

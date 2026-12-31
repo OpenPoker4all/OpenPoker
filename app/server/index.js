@@ -113,6 +113,9 @@ import { createAdminChatRoutes } from './admin-chat.js';
 import { createOperatorListener } from './operator-listener.js';
 import { clientNetwork, createMessageBudget, createRequestBudget, createSocketCounter, LIMITS, STREAMS_PER_NETWORK, STREAMS_PER_USER } from './request-limits.js';
 import { createAccountRecovery } from './account-recovery.js';
+import { createAccountEmail } from './account-email.js';
+import { createAccountEmailRoutes } from './account-email-routes.js';
+import { createMailer } from './mailer.js';
 import { createAdminAuditRoute, csvField } from './admin-audit.js';
 import { createAdminBackupRoute } from './admin-backup.js';
 import { parseBanner, parseMission } from './admin-content.js';
@@ -1217,6 +1220,11 @@ const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club
 const accountRecovery = createAccountRecovery({ db, isGuest: (user) => /^guest_[0-9a-f]{8}-[0-9a-f]{3}$/.test(user.login) });
 /** Every password check and change takes its turn here (password-work.js). */
 const passwordTurn = createPasswordTurns();
+const accountEmail = createAccountEmail({ db, isAvailable: (user) => accountRecovery.status(user).available });
+const accountEmailRoutes = createAccountEmailRoutes({
+  db, accountEmail, mailer: createMailer(), json, readBody, maxBodyBytes: AUTH_BODY_MAX_BYTES, requireUser, passwordTurn, confirmPassword,
+  clientKeyOf: abuseClientKey, networkFailures: loginIpLimiter, minPasswordLength: accountRecovery.minPasswordLength, openRecoveredSession,
+});
 const confirmAdminLogin = createConfirmLogin({
   db, json, requireAdmin, tokenOf: adminTokenOf, checkPassword: checkPasswordAsync, takeTurn: passwordTurn,
   clientKeyOf: abuseClientKey, limiter: loginAccountLimiter, recent: recentLogins,
@@ -1275,6 +1283,15 @@ function setPassword(userId, hashed) {
   const hadCode = accountRecovery.status({ id: userId }).active;
   db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, userId);
   return hadCode;
+}
+/** After a reset: the new password, every other device signed out, and this one signed in. */
+function openRecoveredSession(req, res, user, hashed, action) {
+  const recoveryCancelled = setPassword(user.id, hashed);
+  revokeSessions('user_id = ?', user.id);
+  db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, action, '');
+  const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
+  setAuthSessionCookie(req, res, token);
+  return json(res, 200, { token, user: signedInUser(user), recoveryCancelled });
 }
 /** Check the signed-in player's own password, within a password turn. Answers the request and returns false when it is wrong or tried too often. */
 async function confirmPassword(res, user, password) {
@@ -4120,6 +4137,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- auth ----------
+    if (await accountEmailRoutes.handle(req, res, p)) return;
     if (p === '/api/auth/login' && req.method === 'POST') {
       const { login, password } = (await readBody(req, AUTH_BODY_MAX_BYTES)) ?? {};
       return await passwordTurn(async () => {
@@ -4178,12 +4196,8 @@ const server = http.createServer(async (req, res) => {
         // The code may have been replaced, or the account locked, while the password was hashed.
         const user = accountRecovery.find(login, code);
         if (!user) return refuse();
-        setPassword(user.id, hashed);
-        revokeSessions('user_id = ?', user.id);
-        db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(user.login, 'password_recovered', '');
-        const token = newSession(user.id, req.headers['user-agent'] || '', closeSessionConnections);
-        setAuthSessionCookie(req, res, token);
-        return json(res, 200, { token, user: signedInUser(user) });
+        accountEmail.forget(user.id); // An intruder may have confirmed an address of their own.
+        return openRecoveredSession(req, res, user, hashed, 'password_recovered');
       }, abuseClientKey(req));
     }
 
@@ -4222,6 +4236,7 @@ const server = http.createServer(async (req, res) => {
         }
         const { user, token } = createAccountWithSession(login, nick, hashed, email, req.headers['user-agent']);
         productEvents.record('account_created', { userId: user.id, properties: { source: 'api' } });
+        accountEmailRoutes.welcome(user, clientKey);
         // Count only accounts actually created, so typos in the form do not use up the allowance.
         if (clientKey) registerLimiter.record(clientKey);
         setAuthSessionCookie(req, res, token);
@@ -6709,6 +6724,7 @@ const server = http.createServer(async (req, res) => {
       if (body.action === 'revoke_sessions') {
         const revoked = revokeSessions('user_id = ?', id);
         accountRecovery.cancel(id); // Whoever is being signed out may have made the code.
+        accountEmail.forget(id);
         for (const client of wss.clients) {
           if (client.userId === id) {
             try { client.close(4002, 'Sessions revoked by admin'); } catch { /* ignore */ }
@@ -6743,6 +6759,7 @@ const server = http.createServer(async (req, res) => {
           if (now.deleted_at !== target.deleted_at) return json(res, 409, { error: 'This account was deleted.' });
           setPassword(id, hashed);
           revokeSessions('user_id = ?', id);
+          accountEmail.forget(id);
           db.prepare('INSERT INTO audit_log (actor,action,detail) VALUES (?,?,?)').run(actor.login, 'resetpw', `user ${id}`);
           return json(res, 200, { ok: true });
         });

@@ -28,6 +28,7 @@ import { Honeymoon } from './pages/Honeymoon';
 import { MobileNav } from './components/MobileNav';
 import { InstallApp } from './pages/InstallApp';
 import { SignupRecovery } from './components/SignupRecovery';
+import { EmailLinkPage, isEmailLinkPath } from './components/EmailLinkPage';
 import { LoadingScreen } from './components/splash/LoadingScreen';
 import { Reconnect } from './pages/Reconnect';
 import { FirstLaunch } from './components/FirstLaunch';
@@ -112,7 +113,7 @@ export default function App() {
       const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
       navigate('/login?' + query);
     }} />}
-    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
   </>;
 }
 
@@ -209,6 +210,9 @@ function AppContent() {
   // The presentation is public and standalone: no splash, no guest player, no install gate.
   if (!seats.length && path === '/presentation') return <Presentation />;
 
+  // A link from an email works signed in or out, and before the poker app is entered or installed.
+  if (!seats.length && isEmailLinkPath(path)) return <EmailLinkPage key={route} />;
+
   if (!publicTenant && (!splashDone || loading)) {
     return null;
   }
@@ -254,7 +258,7 @@ function AppContent() {
             }} />
         </div>
       ))}
-      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : page}
+      {path === '/marketplace' ? <Marketplace /> : path === '/presentation' ? <Presentation /> : isEmailLinkPath(path) ? <EmailLinkPage key={route} /> : page}
       {current && !!waiting.length && <div className="seat-turns" aria-live="polite">
         {waiting.map(id => <button type="button" key={id} onClick={() => {
           if (!user) return;

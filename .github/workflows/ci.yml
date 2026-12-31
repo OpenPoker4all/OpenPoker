@@ -315,6 +315,10 @@ jobs:
         timeout-minutes: 5
         run: node tools/account-recovery-browser-smoke.mjs
 
+      - name: Verify password reset by email in Chrome
+        timeout-minutes: 3
+        run: node tools/account-email-browser-smoke.mjs
+
       - name: Verify startup and voluntary GitHub consent in Chrome
         timeout-minutes: 3
         run: node tools/startup-star-browser-smoke.mjs

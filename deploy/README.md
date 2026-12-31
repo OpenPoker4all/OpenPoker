@@ -248,6 +248,19 @@ page. Without one, confirm who they are, then use Admin → Users → reset pass
 stored only as a hash, and is cancelled by any password change. Administrator and support accounts cannot
 use one: reset those in Admin.
 
+A player with a confirmed email address can also ask for a reset link there. It works once, for 30 minutes,
+and any password change, lock or change of role or address cancels it. Only an address the player confirmed
+(My Page → Account security) receives one. This is off until mail is set up:
+
+1. Make a [Resend](https://resend.com) account and add the domain `openplayers.live`. Add the DNS records it
+   shows in Cloudflare and leave the existing mail records in place.
+2. Make an API key that may only send, and add it to `~/dangro/deploy/.env` as `RESEND_API_KEY`.
+3. Restart with `docker compose up -d game`, confirm your own address in My Page and reset a test account.
+
+At most 90 messages are sent in 24 hours, below the free account's 100 a day, and at most 36 of them are confirmations.
+A reset by an administrator or with a recovery code removes the confirmed address, in case an intruder set it. Set `OPENPLAYERS_MAIL_DAILY_LIMIT`
+for a paid account. The audit log shows `password_reset_link_sent` or `password_reset_link_failed` for each request.
+
 ## Admin access
 
 Admin uses a separate TLS listener. The game port, including host loopback, refuses admin requests even with a valid admin session. Production without an operator TLS configuration disables admin access. The operator must present the pinned client certificate **and** log in as an application administrator. Root, administrators of Docker, and anyone who obtains the operator private key remain trusted.

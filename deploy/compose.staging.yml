@@ -45,6 +45,8 @@ services:
       GGPOKER_BIND: 0.0.0.0
       GGPOKER_DATA: /data
       GGPOKER_PUBLIC_ORIGIN: https://${STAGING_HOST:-staging.openplayers.live}
+      OPENPLAYERS_LINK_ORIGIN: https://${STAGING_HOST:-staging.openplayers.live}
+      OPENPLAYERS_MAIL_FROM: OpenPlayers staging <no-reply@openplayers.live>
       # Admin uses the same operator certificate as production, on its own tunnel port.
       GGPOKER_ADMIN_TLS_DIR: /run/operator-tls
       GGPOKER_ADMIN_TLS_PORT: "5197"

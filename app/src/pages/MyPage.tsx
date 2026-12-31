@@ -1,6 +1,7 @@
 import { localClock, localMinute } from '../lib/serverTime';
 import React, { useEffect, useRef, useState } from 'react';
 import { RecoveryCodePanel } from '../components/RecoveryCode';
+import { AccountEmailPanel } from '../components/AccountEmailPanel';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
@@ -580,6 +581,7 @@ export function MyPage() {
                     } catch (e: any) { toast({ kind: 'error', title: 'Password change failed', body: e.message }); }
                     finally { setPwdBusy(false); }
                   }}>{pwdBusy ? 'Updating…' : 'Change password'}</button>
+                  <AccountEmailPanel />
                   <RecoveryCodePanel version={pwdVersion} />
                   <div className="panel-title" style={{ marginTop: 18 }}>Two-factor authentication</div>
                   <div className="kv"><span>Status</span><b>Off</b></div>
