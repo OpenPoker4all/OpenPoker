@@ -155,8 +155,13 @@ try {
   checks.push('Cancelling an unpaid cash-out returns reserved chips');
   for (const width of [320,390,1280]) {
     await playerPage.setViewport({width,height:950});
-    // A new width can rebuild the page; the panel is back once its data has loaded.
-    await playerPage.waitForSelector('.cashout-panel');
+    // A new width can rebuild the page a moment later, so wait until one and the same panel has stayed for half a second.
+    await playerPage.evaluate(() => { window.steadyPanel = null; });
+    await playerPage.waitForFunction(() => {
+      const node = document.querySelector('.cashout-panel');
+      if (!node || node !== window.steadyPanel) { window.steadyPanel = node; window.steadySince = performance.now(); return false; }
+      return performance.now() - window.steadySince >= 500;
+    });
     await playerPage.$eval('.cashout-panel', node => node.scrollIntoView({block:'start'}));
     assert.ok(await playerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await playerPage.screenshot({path:path.join(artifacts,`cashout-${width}.png`),fullPage:true});

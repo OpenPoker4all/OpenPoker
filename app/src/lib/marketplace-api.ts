@@ -136,7 +136,7 @@ export type EcosystemSnapshot = {
 
 export type MarketplaceAccount = {
   creatorOffers?: string[];
-  creatorPurchases?: {active: string[]; pending: string[]};
+  creatorPurchases?: {active: string[]; pending: string[]; checkouts?: Record<string, string>};
   requests: MarketplaceRequest[];
   entitlements: MarketplaceEntitlement[];
 };

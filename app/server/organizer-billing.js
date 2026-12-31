@@ -2,6 +2,7 @@
 import { configureOwnerWaiver, ownerCovered } from './owner-waiver.js';
 // Service credits are separate from poker chips and publisher commission credits.
 import { randomUUID } from 'node:crypto';
+import { claimTopup, ensureTopupReceipts, importTopups } from './topup-receipts.js';
 import { ECOSYSTEM_TARIFFS, cashHourTierSummary, tournamentPlayerFeeCents } from './ecosystem-plugins.js';
 export const ORGANIZER_TARIFFS = Object.freeze({ membership: 900, cash_setup: 1000, tournament_setup: 500, spin_setup: 300, reschedule: 100, cash_hour: 500, cash_start: 500,
   cash_hour_tiers: Object.freeze([
@@ -121,6 +122,10 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     CREATE TRIGGER IF NOT EXISTS organizer_billing_ledger_no_delete BEFORE DELETE ON organizer_billing_ledger BEGIN SELECT RAISE(ABORT,'immutable billing ledger'); END;
     CREATE INDEX IF NOT EXISTS organizer_billing_paid_hours ON organizer_billing_ledger(user_id,kind);
   `);
+  ensureTopupReceipts(db);
+  transaction(db, () => importTopups(db, db.prepare("SELECT user_id,amount_cents,reference,created_at FROM organizer_billing_ledger WHERE kind='credit_topup' ORDER BY id").all()
+    .map(row => ({ account: `organizer:${row.user_id}`, userId: row.user_id, amountCents: row.amount_cents, ledgerReference: row.reference,
+      reference: row.reference.slice('topup:'.length), createdAt: row.created_at }))));
   const stamp = () => new Date(now()).toISOString();
   configureOwnerWaiver(db, mode === 'enforce' ? ownerWaiverId : null);
   const coveredByOwnerPlan = id => ownerCovered(db, id);
@@ -155,6 +160,11 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     if (mode === 'enforce' && !membership.active) fail(`Active ${role === 'contributor' ? 'Creator' : role} membership required.`, 402, 'membership_required');
     return membership;
   }
+  // An administrator's suspension outlasts the paid term, and only an administrator lifts it.
+  const suspended = (id, role) => db.prepare('SELECT active FROM organizer_billing_memberships WHERE user_id=? AND role=?').get(id, role)?.active === 0;
+  function rejectSuspended(id, role) {
+    if (suspended(id, role)) fail(`This ${role === 'contributor' ? 'Creator' : 'Organizer'} membership is suspended. Contact Support.`, 403, 'membership_suspended');
+  }
   const feeCredit = id => db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS cents FROM organizer_fee_credit_movements WHERE user_id=?').get(id).cents;
   function feeMovement(id, reference, cents) {
     db.prepare('INSERT INTO organizer_fee_credit_movements(reference,user_id,amount_cents) VALUES(?,?,?)').run(reference,id,cents);
@@ -184,7 +194,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   function freeWeek(id) {
     const row = freeWeekRow(id);
     const remaining = Math.max(0, ORGANIZER_FREE_WEEK.limit - db.prepare('SELECT COUNT(*) n FROM organizer_free_weeks').get().n);
-    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0, used: !!row,
+    return { ...ORGANIZER_FREE_WEEK, remaining, available: mode === 'enforce' && !coveredByOwnerPlan(id) && !row && remaining > 0 && !suspended(id, 'organizer') && !suspended(id, 'contributor'), used: !!row,
       active: !!row && Date.parse(row.expires_at) > now(), started_at: row?.started_at || null, expires_at: row?.expires_at || null };
   }
   function cashTier(id) {
@@ -243,20 +253,17 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     db.prepare('INSERT INTO organizer_billing_operations VALUES (?,?,?,?,?,?)').run(id, k, kind, payload, JSON.stringify(result), stamp());
     return result;
   }
-  const credit = ({ userId, amountCents, reference, actor }) => transaction(db, () => {
+  const credit = ({ userId, amountCents, reference, actor, transactionId, signed = false }) => transaction(db, () => {
     user(userId); operator(actor);
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > MAX_CENTS) fail('Amount must be a bounded USD-cent integer.');
     if (typeof reference !== 'string' || !reference.trim() || reference.trim().length > 160) fail('A receipt reference of 1–160 characters is required.');
     const receipt = reference.trim(), ref = `topup:${receipt}`;
-    const old = db.prepare('SELECT * FROM organizer_billing_ledger WHERE reference=?').get(ref);
-    if (old) {
-      if (old.user_id !== userId || old.amount_cents !== amountCents || old.kind !== 'credit_topup') fail('Receipt already used with different details.', 409, 'reference_conflict');
-      return account(userId);
-    }
+    if (!claimTopup(db, { account: `organizer:${userId}`, userId, amountCents, ledgerReference: ref, reference: receipt, transactionId, signed,
+      createdAt: stamp(), conflict: 'Receipt already used with different details.' })) return account(userId);
     ensure(userId);
     if (balance(userId) > MAX_CENTS - amountCents) fail('Service-credit balance limit exceeded.');
     db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents+? WHERE user_id=?').run(amountCents, userId);
-    journal(userId, 'credit_topup', amountCents, ref, null, { actor, receipt });
+    journal(userId, 'credit_topup', amountCents, ref, null, { actor, receipt, ...(transactionId ? { transactionId } : {}) });
     db.prepare('INSERT INTO audit_log(actor,action,detail) VALUES (?,?,?)').run(String(actor), 'organizer_credit_topup', JSON.stringify({ userId, amountCents, reference: receipt }));
     return account(userId);
   });
@@ -371,6 +378,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
   const startFreeWeek = ({ userId }) => transaction(db, () => {
     enabled(); user(userId);
     rejectCoveredPurchase(userId);
+    for (const role of ['organizer', 'contributor']) rejectSuspended(userId, role);
     if (freeWeekRow(userId)) fail('Your free week has already been used.', 409, 'free_week_used');
     if (!freeWeek(userId).remaining) fail(`All ${ORGANIZER_FREE_WEEK.limit} free weeks have been claimed.`, 409, 'free_week_sold_out');
     const startedAt = stamp(), expiresAt = new Date(now() + ORGANIZER_FREE_WEEK.days * 24 * HOUR).toISOString();
@@ -397,6 +405,7 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     const old = operation(userId, k, 'subscribe', role);
     if (old) return old;
     rejectCoveredPurchase(userId);
+    rejectSuspended(userId, role);
     const current = access(userId, role);
     const firstPurchase = (!current.active || onFreeWeek(userId)) && !db.prepare(`SELECT 1 FROM organizer_billing_ledger
       WHERE user_id=? AND kind='membership' AND json_extract(metadata,'$.role')=? LIMIT 1`).get(userId,role);

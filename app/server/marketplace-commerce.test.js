@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ensureMarketplaceSchema } from './marketplace.js';
 import { createMarketplaceCommerce, marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 
-function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, membershipActive, date = '2026-11-16T12:00:00.000Z' } = {}) {
+function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, membershipActive, notForSale, date = '2026-11-16T12:00:00.000Z' } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(`PRAGMA foreign_keys = ON;
     CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT,nick TEXT,banned INTEGER DEFAULT 0,deleted_at TEXT,
@@ -14,7 +14,7 @@ function fixture(t, { pricing = 'monthly', price = 10_000, credits = 20_000, mem
     INSERT INTO users(id,login,nick) VALUES (1,'seller','Seller'),(2,'buyer','Buyer'),(3,'buyer_two','Buyer Two'),(4,'seller_two','Seller Two');`);
   ensureMarketplaceSchema(db);
   let time = Date.parse(date);
-  const service = createMarketplaceCommerce({ db, now: () => time, membershipActive });
+  const service = createMarketplaceCommerce({ db, now: () => time, membershipActive, notForSale });
   t.after(() => db.close());
   const publisher = service.registerPublisher({ ownerUserId: 1, displayName: 'First Party Studio', kind: 'company', nervixpayMerchantId: 'merchant-1' });
   service.reviewPublisher({ publisherId: publisher.id, status: 'approved', actor: 'operator:1', reason: 'Merchant ownership and commercial terms verified.' });
@@ -214,6 +214,49 @@ test('a payment before quote expiry can settle after webhook delivery delay whil
   setTime('2026-11-16T12:05:00.000Z');
   assert.equal(service.settleOrder(evidence).order.status, 'paid');
   assert.equal(service.hasPaidAccess(2, 'test-manager'), true);
+});
+
+test('a payment made in time completes its sale when it is reported after the hold was released', (t) => {
+  const { service, reserve, bind, publisher, setTime } = fixture(t, { pricing: 'one_time' });
+  const order = reserve({ holdSeconds: 60 }); const evidence = bind(order);
+  setTime('2026-11-16T12:05:00.000Z');
+  service.expireReservations(publisher.id);
+  assert.equal(service.settleOrder(evidence).order.status, 'paid');
+  assert.equal(service.settleOrder(evidence).replayed, true);
+  assert.equal(service.hasPaidAccess(2, 'test-manager'), true);
+  assert.deepEqual([service.balance(publisher.id).posted_cents, service.balance(publisher.id).reserved_cents], [18_000, 0]);
+  service.refundOrder({ orderId: order.id, refundReference: 'verified-refund', actor: 'operator:1' });
+  assert.equal(service.balance(publisher.id).available_cents, 20_000);
+});
+
+for (const [name, change] of Object.entries({
+  'the commission is reserved for another sale': ({ reserve }) => reserve({ buyerUserId: 3 }),
+  'the listing was withdrawn': ({ db }) => db.exec("UPDATE marketplace_products SET status='archived' WHERE id='test-manager'"),
+  'the buyer bought it again meanwhile': ({ purchase, service, publisher }) => {
+    purchase();
+    service.creditPublisher({ publisherId: publisher.id, amountCents: 3_000, reference: 'next', actor: 'operator:1' });
+  },
+})) test(`a late report goes to review when ${name}`, (t) => {
+  const f = fixture(t, { pricing: 'one_time', credits: 2_000 });
+  const order = f.reserve({ holdSeconds: 60 }); const evidence = f.bind(order);
+  f.setTime('2026-11-16T12:05:00.000Z');
+  f.service.expireReservations(f.publisher.id);
+  change(f);
+  const before = f.service.balance(f.publisher.id);
+  assert.equal(f.service.settleOrder(evidence).order.status, 'payment_review');
+  assert.deepEqual(f.service.balance(f.publisher.id), before);
+});
+
+test('a product that comes with the membership is not listed or sold, and an older order for it goes to review', (t) => {
+  let included = false;
+  const { service, reserve, bind, publisher } = fixture(t, { notForSale: (id) => included && id === 'test-manager' });
+  const evidence = bind(reserve());
+  included = true;
+  assert.throws(() => reserve(), { status: 409, code: 'offer_unavailable' });
+  assert.throws(() => service.bindOffer({ productId: 'test-manager', publisherId: publisher.id, actor: 'operator:1' }), { status: 409 });
+  assert.equal(service.settleOrder(evidence).order.status, 'payment_review');
+  assert.equal(service.balance(publisher.id).available_cents, 20_000);
+  assert.equal(service.listPaidAccess(2).length, 0);
 });
 
 test('cancelled orders release once and cannot activate if money later arrives', (t) => {

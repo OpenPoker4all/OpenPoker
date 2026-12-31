@@ -61,6 +61,11 @@ export function createMarketplaceAutomation({
 
   const currentReceiptMerchant = () => (typeof receiptMerchant === 'function' ? receiptMerchant() : receiptMerchant) || '';
 
+  const checkoutUrl = (linkId, orderId) => `${NERVIXPAY_ORIGIN}/l/${linkId}?mode=card&ref=${encodeURIComponent(orderId)}`;
+  const openOrders = db.prepare(`SELECT o.id,o.product_id,o.idempotency_key,b.provider_order_id AS link_id FROM marketplace_orders o
+    LEFT JOIN marketplace_payment_bindings b ON b.order_id=o.id
+    WHERE o.buyer_user_id=? AND o.product_id LIKE 'contrib-%' AND o.status='awaiting_payment' AND o.expires_at>?`);
+
   function creatorPurchases(buyerUserId) {
     const active = commerce.listPaidAccess(buyerUserId)
       .filter(row => row.product_id.startsWith('contrib-') && row.status === 'active' && commerce.hasPaidAccess(buyerUserId,row.product_id))
@@ -68,7 +73,10 @@ export function createMarketplaceAutomation({
     const pending = db.prepare(`SELECT DISTINCT product_id FROM marketplace_orders WHERE buyer_user_id=?
       AND product_id LIKE 'contrib-%' AND (status='payment_review' OR (status='awaiting_payment' AND expires_at>?))`)
       .all(buyerUserId,new Date(now()).toISOString()).map(row=>row.product_id);
-    return {active,pending};
+    // The buyer's own payment pages that can still be paid, so that one closed by mistake can be opened again.
+    const checkouts = Object.fromEntries(openOrders.all(buyerUserId,new Date(now()).toISOString())
+      .filter(row => row.link_id).map(row => [row.product_id,checkoutUrl(row.link_id,row.id)]));
+    return {active,pending,checkouts};
   }
 
   function creatorOffers(buyerUserId) {
@@ -101,8 +109,18 @@ export function createMarketplaceAutomation({
     }).map(row => row.id);
   }
 
-  /** Create a direct-to-creator NervixPay checkout link bound to a reserved marketplace order. */
-  async function createOrderCheckout({ buyerUserId, productId, idempotencyKey, expectedPriceCents, network = 'polygon', token = 'USDC' }) {
+  const PENDING = 'A checkout is already pending for this plugin. Check your orders before paying.';
+  const opening = new Set();
+  /** Create a direct-to-creator NervixPay checkout link bound to a reserved marketplace order, one at a time for a buyer and product. */
+  async function createOrderCheckout(request) {
+    const key = `${request.buyerUserId}:${request.productId}`;
+    if (opening.has(key)) fail(PENDING, 409);
+    opening.add(key);
+    try { return await openCheckout(request); }
+    finally { opening.delete(key); }
+  }
+
+  async function openCheckout({ buyerUserId, productId, idempotencyKey, expectedPriceCents, network = 'polygon', token = 'USDC' }) {
     if (!autoCheckoutEnabled()) fail('Automated marketplace checkout is not enabled on this installation.', 409, 'checkout_disabled');
     const cleanNet = String(network || 'polygon').toLowerCase();
     const cleanTok = String(token || 'USDC').toUpperCase();
@@ -110,9 +128,16 @@ export function createMarketplaceAutomation({
       fail('Pay with USDC on Polygon.');
     }
     if (typeof productId === 'string' && productId.startsWith('contrib-')) {
+      const open = openOrders.all(buyerUserId, new Date(now()).toISOString()).find(row => row.product_id === productId);
+      // The same request again gets the same payment page.
+      if (open?.link_id && open.idempotency_key === idempotencyKey) return {
+        order: commerce.getOrder(open.id), binding: commerce.getPaymentBinding(open.id), checkoutUrl: checkoutUrl(open.link_id, open.id), replayed: true,
+      };
+      // A restart can leave a hold whose payment page was never shown to anyone. It cannot be paid, so it must not block the buyer.
+      if (open && !open.link_id) commerce.releaseOrder({ orderId: open.id, reason: 'Checkout was interrupted before its payment page opened', actor: 'marketplace-checkout' });
       const current = db.prepare('SELECT price_cents FROM marketplace_products WHERE id=?').get(productId);
       if (!current || current.price_cents !== expectedPriceCents) fail('Price changed. Refresh the Marketplace.', 409);
-      if (creatorPurchases(buyerUserId).pending.includes(productId)) fail('A checkout is already pending for this plugin. Check your orders before paying.', 409);
+      if (creatorPurchases(buyerUserId).pending.includes(productId)) fail(PENDING, 409);
       if (!creatorOffers(buyerUserId).includes(productId)) fail('Creator checkout is unavailable for this account.', 409);
     }
     const order = commerce.reserveOrder({ buyerUserId, productId, idempotencyKey });
@@ -122,7 +147,7 @@ export function createMarketplaceAutomation({
       return {
         order,
         binding: existingBinding,
-        checkoutUrl: `${NERVIXPAY_ORIGIN}/l/${existingBinding.provider_order_id}?mode=card&ref=${encodeURIComponent(order.id)}`,
+        checkoutUrl: checkoutUrl(existingBinding.provider_order_id, order.id),
         replayed: true,
       };
     }
@@ -183,7 +208,7 @@ export function createMarketplaceAutomation({
     return {
       order,
       binding,
-      checkoutUrl: `${NERVIXPAY_ORIGIN}/l/${linkId}?mode=card&ref=${encodeURIComponent(order.id)}`,
+      checkoutUrl: checkoutUrl(linkId, order.id),
       replayed: false,
     };
   }
@@ -300,14 +325,30 @@ export function createMarketplaceAutomation({
       return { ok: true, type: payload.type, settled: !result.replayed, order: result.order, access: result.access, publisher_offers: health.offers };
     }
 
+    // A payment that may already be credited is refused, and kept for an administrator to compare.
+    const topUp = add => {
+      try { return add(); }
+      catch (error) {
+        if (['topup_possible_duplicate', 'reference_conflict'].includes(error.code)) {
+          const detail = JSON.stringify({ type: payload.type, payment_id: payload.paymentId, transaction_id: payload.transactionId ?? null,
+            amount_cents: Number(payload.amountCents), account: payload.publisherId ?? payload.userId, reason: error.code });
+          if (!db.prepare("SELECT 1 FROM audit_log WHERE action='topup_held' AND detail=?").get(detail))
+            db.prepare("INSERT INTO audit_log(actor,action,detail) VALUES ('nervixpay-webhook','topup_held',?)").run(detail);
+        }
+        throw error;
+      }
+    };
+
     if (payload.type === 'credits.creator.topup') {
-      const credited = commerce.creditPublisher({
+      const credited = topUp(() => commerce.creditPublisher({
         publisherId: payload.publisherId,
         amountCents: Number(payload.amountCents),
         reference: payload.paymentId,
+        transactionId: payload.transactionId,
+        signed: true,
         actor: 'nervixpay-webhook',
         kind: 'confirmed_topup',
-      });
+      }));
       const health = commerce.publisherOfferHealth(payload.publisherId);
       return { ok: true, type: payload.type, balance: credited, publisher_offers: health.offers };
     }
@@ -315,12 +356,14 @@ export function createMarketplaceAutomation({
     if (payload.type === 'credits.organizer.topup') {
       const actorId = systemAdminId();
       if (!actorId) fail('No active operator account available for organizer credit posting.', 503, 'operator_unavailable');
-      const account = billing.credit({
+      const account = topUp(() => billing.credit({
         userId: Number(payload.userId),
         amountCents: Number(payload.amountCents),
         reference: payload.paymentId,
+        transactionId: payload.transactionId,
+        signed: true,
         actor: actorId,
-      });
+      }));
       return { ok: true, type: payload.type, account };
     }
 

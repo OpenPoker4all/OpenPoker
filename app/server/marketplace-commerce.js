@@ -3,6 +3,7 @@
 // payment provider, or expose HTTP routes. Callers must authenticate and authorize
 // every mutation and independently verify payment/refund/top-up evidence.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { claimTopup, ensureTopupReceipts, importTopups } from './topup-receipts.js';
 
 export const MARKETPLACE_COMMISSION_BPS = 2000;
 const MAX_CENTS = 9_000_000_000;
@@ -214,9 +215,15 @@ export function ensureMarketplaceCommerceSchema(db) {
  * Internal service only. In particular, creditPublisher, bindPayment, settleOrder
  * and refundOrder accept already verified evidence from a trusted adapter or an
  * authenticated operator. Never wire them directly to a buyer's request body.
+ * notForSale(productId) names products this installation provides another way.
  */
-export function createMarketplaceCommerce({ db, now = Date.now, membershipActive = () => true }) {
+export function createMarketplaceCommerce({ db, now = Date.now, membershipActive = () => true, notForSale = () => false }) {
   ensureMarketplaceCommerceSchema(db);
+  ensureTopupReceipts(db);
+  transaction(db, () => importTopups(db, db.prepare(`SELECT l.*,p.owner_user_id FROM marketplace_commission_ledger l
+    JOIN marketplace_publishers p ON p.id=l.publisher_id WHERE l.kind='confirmed_topup' ORDER BY l.id`).all()
+    .map(row => ({ account: `creator:${row.publisher_id}`, userId: row.owner_user_id, amountCents: row.posted_delta_cents, ledgerReference: row.reference,
+      reference: row.reference.slice('funding:'.length), createdAt: row.created_at }))));
   const at = () => iso(now());
   const audit = (actor, action, detail) => db.prepare('INSERT INTO marketplace_commerce_events(actor,action,detail,created_at) VALUES (?,?,?,?)')
     .run(text(actor, 'actor'), action, JSON.stringify(detail), at());
@@ -324,8 +331,13 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
     });
   }
 
+  function rejectNotForSale(productId) {
+    if (notForSale(productId)) fail('This product comes with the Organizer membership and is not sold separately.', 409, 'offer_unavailable');
+  }
+
   function bindOffer({ productId, publisherId, actor }) {
     const who = text(actor, 'actor'); const product = text(productId, 'product ID');
+    rejectNotForSale(product);
     return transaction(db, () => {
       if (!db.prepare('SELECT id FROM marketplace_products WHERE id = ?').get(product)) fail('Product not found.', 404);
       const publisher = getPublisher(publisherId);
@@ -357,17 +369,20 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
     });
   }
 
-  function creditPublisher({ publisherId, amountCents, reference, actor, kind = 'confirmed_topup' }) {
+  function creditPublisher({ publisherId, amountCents, reference, actor, kind = 'confirmed_topup', transactionId, signed = false }) {
     const who = text(actor, 'actor'); const ref = `funding:${text(reference, 'funding reference', 160)}`;
     if (!['confirmed_topup', 'adjustment'].includes(kind)) fail('Invalid funding kind.');
     cents(amountCents, kind === 'adjustment');
     return transaction(db, () => {
-      getPublisher(publisherId);
+      const publisher = getPublisher(publisherId), conflict = 'Funding reference already recorded with different details.';
       const existing = db.prepare('SELECT * FROM marketplace_commission_ledger WHERE reference = ?').get(ref);
       if (existing) {
-        if (existing.publisher_id !== publisherId || existing.posted_delta_cents !== amountCents || existing.kind !== kind) fail('Funding reference already recorded with different details.', 409, 'reference_conflict');
-        return { ...balance(publisherId), replayed: true };
+        if (existing.publisher_id !== publisherId || existing.posted_delta_cents !== amountCents || existing.kind !== kind) fail(conflict, 409, 'reference_conflict');
+        if (kind === 'adjustment') return { ...balance(publisherId), replayed: true };
       }
+      // An adjustment is a correction, not a payment.
+      if (kind === 'confirmed_topup' && !claimTopup(db, { account: `creator:${publisherId}`, userId: publisher.owner_user_id, amountCents,
+        ledgerReference: ref, reference, transactionId, signed, createdAt: new Date(now()).toISOString(), conflict })) return { ...balance(publisherId), replayed: true };
       const current = balance(publisherId);
       if (current.available_cents + amountCents < 0 || current.posted_cents + amountCents > MAX_CENTS) fail('Adjustment would consume reserved credits or exceed the balance limit.', 409);
       entry({ publisherId, kind, posted: amountCents, reference: ref, actor: who });
@@ -387,6 +402,7 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
         if (previous.product_id !== product) fail('Idempotency key belongs to another product.', 409, 'reference_conflict');
         return { ...previous, replayed: true };
       }
+      rejectNotForSale(product);
       const offer = db.prepare(`SELECT p.*,o.publisher_id FROM marketplace_products p
         JOIN marketplace_commerce_offers o ON o.product_id = p.id WHERE p.id = ?`).get(product);
       if (!offer) fail('No approved commercial offer for this product.', 409, 'offer_unavailable');
@@ -435,6 +451,14 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
     });
   }
 
+  /** The seller can still pay the commission, the listing stands and the buyer has no lasting license already. */
+  function canCompleteReleased(order) {
+    return balance(order.publisher_id).available_cents >= order.commission_cents
+      && db.prepare('SELECT status FROM marketplace_products WHERE id = ?').get(order.product_id)?.status === 'available'
+      && !db.prepare(`SELECT 1 FROM marketplace_paid_access WHERE user_id = ? AND product_id = ? AND status = 'active' AND expires_at IS NULL`)
+        .get(order.buyer_user_id, order.product_id);
+  }
+
   function settleOrder({ providerOrderId, paymentId, transactionId = null, merchantId, network, token, amountBaseUnits, paidAt, actor = 'payment-adapter' }) {
     const who = text(actor, 'actor');
     const paid = iso(paidAt, 'payment date');
@@ -461,16 +485,18 @@ export function createMarketplaceCommerce({ db, now = Date.now, membershipActive
       db.prepare(`INSERT INTO marketplace_payments(order_id,provider,provider_order_id,payment_id,merchant_id,network,token,amount_base_units,paid_at,recorded_at,transaction_id)
         VALUES (?,'nervixpay',?,?,?,?,?,?,?,?,?)`).run(order.id, evidence.provider_order_id, evidence.payment_id, evidence.merchant_id,
           evidence.network, evidence.token, evidence.amount_base_units, paid, stamp, evidence.transaction_id);
+      // Paid within its time, but reported after the hold was released: complete the sale if it still can be.
+      const released = order.status === 'expired' && paid <= order.expires_at && canCompleteReleased(order);
       // Funds arriving after a released/expired quote require reconciliation.
       // Preserve the receipt, do not charge a now-unfunded seller or grant access.
-      if (order.status !== 'awaiting_payment' || paid > order.expires_at) {
+      if ((order.status !== 'awaiting_payment' && !released) || paid > order.expires_at || notForSale(order.product_id)) {
         if (order.status === 'awaiting_payment') release(order, 'expired', who, 'Payment arrived after quote expiry');
         db.prepare("UPDATE marketplace_orders SET status = 'payment_review',updated_at = ? WHERE id = ?").run(stamp, order.id);
         audit(who, 'payment_requires_review', { order_id: order.id, payment_id: evidence.payment_id });
         return { order: getOrder(order.id), access: null, replayed: false };
       }
       entry({ publisherId: order.publisher_id, orderId: order.id, kind: 'commission', posted: -order.commission_cents,
-        reserved: -order.commission_cents, reference: `commission:${order.id}`, actor: who });
+        reserved: released ? 0 : -order.commission_cents, reference: `commission:${order.id}`, actor: who });
       balance(order.publisher_id);
       // Each paid order owns its own interval, so refunding one purchase cannot
       // revoke a separate paid purchase for the same product.

@@ -335,6 +335,12 @@ export function createAdminOrganizersRoutes({
               VALUES (?, 'organizer', 1, ?)
               ON CONFLICT(user_id, role) DO UPDATE SET active = 1, expires_at = excluded.expires_at`)
               .run(organizerId, expiresAt);
+            // A renewal still waiting for the old end date moves with it, or it would stop there as no longer
+            // authorized. It never moves earlier: the organizer agreed to pay at the end of their paid time.
+            if (current?.active === 1 && Date.parse(current.expires_at) > now() && expiresAt > current.expires_at) {
+              db.prepare('UPDATE organizer_auto_renewals SET due_at = ? WHERE user_id = ? AND due_at = ?')
+                .run(expiresAt, organizerId, current.expires_at);
+            }
             const ts = new Date(now()).toISOString();
             db.prepare("INSERT OR IGNORE INTO organizer_club_profiles (owner_id, name, description, entry_fee_cents, created_at, updated_at) VALUES (?, ?, '', 0, ?, ?)")
               .run(organizerId, user.nick || `Organizer ${organizerId}`, ts, ts);
