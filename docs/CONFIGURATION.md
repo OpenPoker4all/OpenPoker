@@ -22,6 +22,7 @@ Production values belong in `deploy/.env`, which is never committed. Start from
 | (built in) | API requests: 300 per 10 seconds for a signed-in player, 300 for the visitors of one network together, 1,500 for one network in all. More get HTTP 429 with `Retry-After`. Direct loopback requests are not counted, and neither are forwarded requests from a proxy that is not trusted |
 | `GGPOKER_REGISTER_LIMIT_PER_HOUR` | Accounts one client IP may create per hour (default 5) |
 | `GGPOKER_LOGIN_IP_LIMIT` | Failed sign-ins one client IP may make per 15 minutes, across all accounts (default 30) |
+| `GGPOKER_MAC_APP_URL` | Download address of your Mac app (`https`, ends in `.dmg`). Browsers on a Mac then see *Get the app* on the sign-in page; unset shows nothing. Build one with [desktop/README.md](../desktop/README.md) |
 | `GGPOKER_SERVER_URL` | Desktop shell: use a remote server instead of starting one |
 
 ## Accounts

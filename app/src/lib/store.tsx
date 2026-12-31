@@ -29,7 +29,7 @@ const TOAST_MS = 4200;
 /** Dan's OpenPoker card after the logo at startup; Branding in the admin can replace it and set its seconds. */
 const DEFAULT_INTRO = '/assets/brand/openpoker-intro-card.webp';
 export const BRAND_LOGO = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '/assets/brand/openplayers-wordmark.png' : '/assets/brand/openplayers-wordmark.webp';
-const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5 };
+const DEFAULT_BRAND = { logo: BRAND_LOGO, promo: '/assets/chrome/promo.png', intro: DEFAULT_INTRO, introWide: '', introSeconds: 5, macApp: '' };
 const LINK_TOAST_MS = 15000;
 
 type AppState = {
@@ -70,7 +70,7 @@ type AppState = {
   authOffline: boolean;
   firstLaunch: boolean;
   dismissFirstLaunch: () => void;
-  brand: { logo: string; promo: string; intro: string; introWide: string; introSeconds: number };
+  brand: { logo: string; promo: string; intro: string; introWide: string; introSeconds: number; macApp: string };
   dmUnread: number;
   refreshBrand: () => Promise<void>;
 };
@@ -292,6 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         intro: b.intro || DEFAULT_BRAND.intro,
         introWide: b.introWide || DEFAULT_BRAND.introWide,
         introSeconds: b.introSeconds || DEFAULT_BRAND.introSeconds,
+        macApp: b.macApp || DEFAULT_BRAND.macApp,
       });
     } catch { /* keep defaults */ }
   }, []);

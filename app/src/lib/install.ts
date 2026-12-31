@@ -6,6 +6,8 @@
  * a standalone window launched from the home-screen icon.
  */
 
+import { desktopWindow } from './desktopWindow.ts';
+
 export type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform?: string }>;
@@ -71,6 +73,12 @@ const OFFER_CAPTION: Readonly<Record<Platform, string>> = {
 /** Caption under the login page's "Get the app" button, or null when already running as the app. */
 export function appOfferCaption(platform: Platform, standalone: boolean): string | null {
   return standalone ? null : OFFER_CAPTION[platform];
+}
+
+/** Whether this is a browser on a Mac, where the downloadable app is of use. The app itself has the window bridge. */
+export function onMacBrowser(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  return /Macintosh/i.test(navigator.userAgent || '') && detectPlatform() === 'other' && !isStandalone() && !desktopWindow();
 }
 
 export function isPhone(): boolean {

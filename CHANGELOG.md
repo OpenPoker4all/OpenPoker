@@ -1,3 +1,10 @@
+## Mac app download
+
+- **The Mac app updates itself.** Version 1.2.0 is the first release in the update feed, so installed apps are offered
+  every later one.
+- **The sign-in page can offer the Mac app** to browsers on a Mac.
+- **Operators:** nothing shows until you set `GGPOKER_MAC_APP_URL` to the `.dmg` of your own app and restart the server.
+
 ## Club payments use USDC on Polygon
 
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
