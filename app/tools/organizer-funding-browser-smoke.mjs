@@ -64,12 +64,13 @@ try {
   const checkoutUrl = await playerPage.evaluate(async () => (await import('/src/lib/organizer-funding-api.ts')).fundingCheckout({paymentLinkId:'11111111-1111-4111-8111-111111111111',reference:'funding:browser-test'}));
   assert.equal(new URL(checkoutUrl).searchParams.get('prefer'), 'polygon:USDC');
   checks.push('Organizer checkout prefers BSC USDC without creating a payment');
-  assert.ok(await playerPage.$('.cashout-panel'), 'Club profile exposes player USDT cash-out');
+  // The panel appears once its data has loaded, which can be after the funding panel.
+  assert.ok(await playerPage.waitForSelector('.cashout-panel'), 'Club profile exposes player USDT cash-out');
   assert.equal(chips.balance(owner.user.id, member.user.id), 0);
   await click(playerPage, 'Send chip request');
   await playerPage.waitForFunction(() => document.querySelector('.funding-panel').textContent.includes('Awaiting organizer'));
   const ownerPage = await makePage(owner.token, '/organiser?tab=transfers');
-  assert.ok(await ownerPage.$('.session-credit-panel'), 'Organizer can manage agreed session credit');
+  assert.ok(await ownerPage.waitForSelector('.session-credit-panel'), 'Organizer can manage agreed session credit');
   for (const width of [320, 390, 1280]) {
     for (const [page, name] of [[playerPage, 'player'], [ownerPage, 'organizer']]) {
       await page.setViewport({ width, height: 950 });
@@ -102,7 +103,7 @@ try {
   // Return flow uses the real buyback escrow; the external USDT receipt is a fixture.
   await click(playerPage, 'Refresh cash-outs', '.cashout-panel');
   await playerPage.waitForFunction(() => document.querySelector('.cashout-panel')?.textContent.includes('20,000'));
-  const fill = async (selector, value) => playerPage.$eval(selector, (node, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(node, value); node.dispatchEvent(new Event('input', {bubbles:true})); }, value);
+  const fill = async (selector, value) => playerPage.waitForFunction((selector, value) => { const node = document.querySelector(selector); if (!node) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(node, value); node.dispatchEvent(new Event('input', {bubbles:true})); return true; }, {}, selector, value);
   await fill('.cashout-panel input[name="chips"]', '5000');
   await fill('.cashout-panel input[name="usdt"]', '1.50');
   await fill('.cashout-panel input[name="network"]', 'Polygon');
@@ -155,9 +156,8 @@ try {
   checks.push('Cancelling an unpaid cash-out returns reserved chips');
   for (const width of [320,390,1280]) {
     await playerPage.setViewport({width,height:950});
-    // A new width can rebuild the page; the panel is back once its data has loaded.
-    await playerPage.waitForSelector('.cashout-panel');
-    await playerPage.$eval('.cashout-panel', node => node.scrollIntoView({block:'start'}));
+    // A new width can rebuild the page between two calls, so find the panel and scroll to it in one.
+    await playerPage.waitForFunction(() => { const panel = document.querySelector('.cashout-panel'); panel?.scrollIntoView({block:'start'}); return !!panel; });
     assert.ok(await playerPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await playerPage.screenshot({path:path.join(artifacts,`cashout-${width}.png`),fullPage:true});
     checks.push(`Cash-out form and receipts at ${width}px`);
