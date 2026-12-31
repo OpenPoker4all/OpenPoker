@@ -131,8 +131,8 @@ export function createClubEntryLedger({ db, clubs, grantBonus, grantCredit, gran
         if (existing.provider_order_id !== providerOrderId || existing.transaction_id !== transactionId || existing.network !== network || existing.token !== token || existing.amount_base_units !== amountBaseUnits) fail('Order receipt already recorded with different details.', 409, 'receipt_conflict');
         return { order: safeOrder(order), payment: paymentResult(existing), applied: false };
       }
-      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE provider_order_id=?').get(providerOrderId)) fail('Provider order is already used.', 409, 'provider_order_conflict');
-      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE network=? AND transaction_id=?').get(network, transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
+      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE provider_order_id=? COLLATE NOCASE').get(providerOrderId)) fail('Provider order is already used.', 409, 'provider_order_conflict');
+      if (db.prepare('SELECT 1 FROM club_entry_payments WHERE network=? AND transaction_id=? COLLATE NOCASE').get(network, transactionId)) fail('Network transaction is already used.', 409, 'transaction_conflict');
       const paymentTime = Date.parse(paidAt), created = Date.parse(order.created_at);
       if (!Number.isFinite(paymentTime)) fail('Verified payment timestamp required.');
       let eligible = paymentTime >= created && paymentTime < Date.parse(order.expires_at) && !!activeUser(order.user_id);

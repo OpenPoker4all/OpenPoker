@@ -451,6 +451,7 @@ async function run() {
   await owner.waitForFunction(() => !document.querySelector('.mf-fieldset')?.disabled);
   await fillField(owner, 'Amount in USD', '20.00', 'label.mf-field');
   await fillField(owner, 'Unique receipt or adjustment reference', 'ci-browser-credit-proof', 'label.mf-field');
+  await fillField(owner, 'Transaction hash', `0x${'a1'.repeat(32)}`, '.mf-main label.mf-field');
   await clickSelector(owner, '.mf-main .mf-check input');
   await clickText(owner, '.mf-main button', 'Record credits');
   await waitUntil(async () => (await api('/api/marketplace/publisher', { token: memberAuth.token })).balance.available_cents === 2000, 'UI credit recording did not persist.');
@@ -461,6 +462,7 @@ async function run() {
   await fillField(owner, 'User ID', String(memberAuth.user.id), '.mf-organizer-credits label.mf-field');
   await fillField(owner, 'Verified amount in USD', '30.00', '.mf-organizer-credits label.mf-field');
   await fillField(owner, 'Unique provider receipt reference', 'ci-organizer-credit-proof', '.mf-organizer-credits label.mf-field');
+  await fillField(owner, 'Transaction hash', `0x${'b2'.repeat(32)}`, '.mf-organizer-credits label.mf-field');
   await clickSelector(owner, '.mf-organizer-credits .mf-check input');
   await clickText(owner, '.mf-organizer-credits button', 'Record organizer credits');
   await waitUntil(async () => (await api('/api/marketplace/billing/me', { token: memberAuth.token })).balance_cents === 3000, 'Organizer funding did not reach the separate service-credit account.');

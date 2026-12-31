@@ -89,7 +89,7 @@ export const organizerBillingApi = {
   setCashRake: (id: string, rakePercent: number, rakeCap: number) => request(`/cash/${encodeURIComponent(id)}/rake`, { rakePercent, rakeCap }),
   setSpinRake: (id: string, rakePercent: number) => request(`/spin/${encodeURIComponent(id)}/rake`, { rakePercent }),
   reschedule: (kind: 'spin' | 'tournament', id: string, startAt: string, idempotencyKey: string, freeWeekOnly = false) => request(`/${kind}/${encodeURIComponent(id)}/reschedule`, { startAt, idempotencyKey, ...freeOnly(freeWeekOnly) }),
-  credit: (userId: number, amountCents: number, reference: string) => request('', { userId, amountCents, reference }, '/api/admin/marketplace/billing/credits'),
+  credit: (userId: number, amountCents: number, reference: string, transactionId: string) => request('', { userId, amountCents, reference, transactionId }, '/api/admin/marketplace/billing/credits'),
   refunds: () => request<{ refunds: ServiceCreditRefund[] }>('', undefined, '/api/admin/marketplace/billing/refunds'),
   reserveRefund: (body: { userId: number; originalReference: string; amountCents: number; requestId: string; reason: string }) => request('', body, '/api/admin/marketplace/billing/refunds'),
   markRefundPaid: (requestId: string, externalReference: string) => request(`/${encodeURIComponent(requestId)}/paid`, { externalReference }, '/api/admin/marketplace/billing/refunds'),

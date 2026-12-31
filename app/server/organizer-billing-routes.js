@@ -57,7 +57,7 @@ export function createOrganizerBillingRoutes({ db, billing, tenantSubdomains, js
     if (p === '/api/admin/marketplace/billing/credits') {
       const actor = requireAdmin(req, res); if (!actor) return true;
       if (req.method !== 'POST') fail('Method not allowed.', 405);
-      const b = fields(await readBody(req), ['userId', 'amountCents', 'reference']);
+      const b = fields(await readBody(req), ['userId', 'amountCents', 'reference', 'transactionId']);
       json(res, 200, billing.credit({ ...b, actor: actor.id })); return true;
     }
     if (p.startsWith('/api/admin/marketplace/billing/')) {

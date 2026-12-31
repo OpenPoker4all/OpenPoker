@@ -795,6 +795,14 @@
     "en": "Verified amount in USD",
     "ro": "Suma verificată în USD"
   },
+  "Transaction hash": {
+    "en": "Transaction hash",
+    "ro": "Hash-ul tranzacției"
+  },
+  "0x followed by 64 characters": {
+    "en": "0x followed by 64 characters",
+    "ro": "0x urmat de 64 de caractere"
+  },
   "Unique provider receipt reference": {
     "en": "Unique provider receipt reference",
     "ro": "Referința unică a chitanței furnizorului"

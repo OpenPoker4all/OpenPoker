@@ -50,6 +50,7 @@ Recheck these facts immediately before activation. Do not convert global demo ba
 5. Use **Admin → Marketplace → Finance and activations → Organizer service credits** through the existing private admin access. Posting asks for the administrator's password unless it was entered in the last 10 minutes. Enter the numeric user ID, package amount, and canonical unique reference `nervixpay:<order-id>`. Verify that the same chain transaction has not funded another order. The reusable `openpoker:user:<id>` is never a funding receipt ID.
 6. Confirm the independent-verification checkbox and post. The server allows a same-user/same-amount receipt retry without granting twice, and rejects conflicting reuse. Check the user's credit history. Funding alone does not activate a membership.
 7. If interrupted after posting, read the ledger before trying again. Reuse the same provider reference, never a newly invented receipt. Escalate an uncertain identity, amount or settlement status without posting.
+8. **The form also asks for the transaction hash** of the payment on Polygon: `0x` and 64 characters, from the paid order. If the server answers that the same amount was already added, compare the two payments. For a different payment, first record the receipt it names again with that payment's own hash, which adds nothing, and then post the new one with its hash. A signed top-up message that the server refuses is kept in the audit log as `topup_held`.
 
 ## Manual service-credit refunds
 

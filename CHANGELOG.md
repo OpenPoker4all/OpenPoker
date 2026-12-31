@@ -1,3 +1,9 @@
+## Clearer top-up records
+
+- **Admin top-up forms ask for the transaction hash** next to the receipt reference, for organizer service credits and
+  creator commission credits. Every top-up now keeps all identifiers known for its payment.
+- **An older record without a hash** can be recorded again with its hash. That adds no credits.
+
 ## Club payments use USDC on Polygon
 
 - **Verified membership, paid club entry, the 2 to 10 option and Cash Chips payments** now ask for USDC on Polygon.
