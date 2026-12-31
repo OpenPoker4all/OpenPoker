@@ -194,10 +194,13 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     requireMembership(organizerId, 'organizer');
     feeMovement(organizerId, 'entry:' + reference, amountCents);
   }
-  /** Take back an entry's fee credit after a refund. Returns what was still unspent; credit already used on fees stays used. */
+  /**
+   * Take back an entry's own unspent fee credit after a refund, never another entry's. Returns what was taken.
+   * Credit already used on fees stays used, unless a cancelled tournament returns it: then it goes too.
+   */
   function reverseEntryFeeCredit({ organizerId, reference, amountCents }) {
     if (!db.isTransaction || !Number.isSafeInteger(amountCents) || amountCents <= 0) fail('Invalid entry fee credit reversal.');
-    const available = Math.max(0, Math.min(amountCents, feeCredit(organizerId)));
+    const available = Math.min(amountCents, entryFeeGrants(organizerId).left.get(reference) ?? 0);
     if (available) feeMovement(organizerId, 'entry-refund:' + reference, -available);
     return available;
   }
@@ -806,12 +809,12 @@ export function createOrganizerBilling({ db, now = Date.now, mode = 'off', onOrg
     db.prepare('UPDATE organizer_billing_accounts SET balance_cents=balance_cents-? WHERE user_id=?').run(cents, organizerId);
     journal(organizerId, 'house_credit_reversed', -cents, `${reference}:reversed${suffix}`, orderId);
   }
-  /** Take back an entry's bonus after a refund, but no other credit, such as a coupon redeemed later. Returns what was taken. */
+  /** Take back what is left of an entry's own bonus after a refund, but no other credit, such as another entry's bonus or a later coupon. Returns what was taken. */
   function reverseHouse({ organizerId, orderId }) {
     if (!db.isTransaction) fail('Invalid entry bonus reversal.');
     const bonus = db.prepare("SELECT amount_cents FROM organizer_billing_ledger WHERE user_id=? AND kind='house_credit' AND resource_id=?").get(organizerId,orderId);
     if (!bonus) return 0;
-    const cents = Math.min(bonus.amount_cents, [...houseGrants(organizerId).left.values()].reduce((sum, left) => sum + left, 0), serviceOnlyCents(db,organizerId));
+    const cents = Math.min(bonus.amount_cents, houseGrants(organizerId).left.get(orderId) ?? 0, serviceOnlyCents(db,organizerId));
     if (cents > 0) takeBackHouse(organizerId, orderId, cents);
     return cents;
   }
