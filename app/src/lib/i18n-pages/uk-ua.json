@@ -208,5 +208,8 @@
 "Check your seat after reconnecting.": "Перевірте своє місце після повторного підключення.",
 "Forfeit & leave": "Здатися й вийти",
 "I have saved it": "Код збережено",
-"Last result": "Останній результат"
+"Last result": "Останній результат",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Прогрес гостя зберігається лише на цьому пристрої. Створіть безкоштовний обліковий запис, щоб зберегти фішки, завдання й історію роздач на всіх пристроях.",
+"Leave guest mode": "Вийти з гостьового режиму",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Вийти з гостьового режиму? Ви втратите фішки, квитки та прогрес гостя."
 }

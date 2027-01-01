@@ -208,5 +208,8 @@
 "Check your seat after reconnecting.": "Sprawdź swoje miejsce po ponownym połączeniu.",
 "Forfeit & leave": "Poddaj się i wyjdź",
 "I have saved it": "Kod zapisany",
-"Last result": "Ostatni wynik"
+"Last result": "Ostatni wynik",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Postępy gościa są zapisywane tylko na tym urządzeniu. Załóż bezpłatne konto, aby zachować żetony, misje i historię rozdań na wszystkich urządzeniach.",
+"Leave guest mode": "Opuść tryb gościa",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Opuścić tryb gościa? Stracisz żetony, bilety i postępy gościa."
 }
