@@ -56,3 +56,20 @@ test('closing the app install step keeps the page the new player was going to', 
   }
   assert.match(store, /const leaveInstall = useCallback\(\(\) => \{\n    setInstallGate\(false\);\n    if \(currentRoute\(\)\.split\('\?'\)\[0\] === '\/login'\) navigate\(landing\(\)\);\n  \}, \[navigate\]\);/);
 });
+
+test('Club header login preserves the Club for registration and login, without changing ordinary entry', async () => {
+  const { clubLoginRoute, marketplaceAuthDestination, signInDestination } = await import('../src/lib/entryRoute.ts');
+  for (const [route, host] of [['/', 'players-room.openplayers.live'], ['/c/players-room?install=1', 'openplayers.live']]) {
+    const login = clubLoginRoute(route, host);
+    assert.equal(signInJoinsClub(login), true);
+    assert.equal(marketplaceAuthDestination(login), '/c/players-room');
+    assert.equal(signInDestination(login, { is_admin: false }, '/'), '/c/players-room');
+    assert.equal(signInDestination(login, { is_admin: false, activeTableId: 'live' }, '/'), '/table/live?resume=1');
+  }
+  for (const host of ['openplayers.live', 'www.openplayers.live', 'staging.openplayers.live', 'creators.openplayers.live', 'creator.openplayers.live', 'players-room.openplayers.live.example.org']) {
+    assert.equal(clubLoginRoute('/', host), '/login');
+  }
+  for (const path of ['/?play=1', '/casino', '/c/invalid/path', '/c/abc%2Fdef']) {
+    assert.equal(clubLoginRoute(path, 'players-room.openplayers.live'), '/login');
+  }
+});
