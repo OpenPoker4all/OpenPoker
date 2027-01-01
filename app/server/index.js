@@ -1165,6 +1165,10 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const paidEntryEnabled = paidClubEntrySwitch();
+// This opt-in never enables mandatory fees, subscription passes or other Clubs.
+const verifiedClubOwner = process.env.GGPOKER_VERIFIED_CLUB_OWNER_ID;
+const permitsVerifiedEntry = ownerId => paidEntryEnabled ||
+  (String(ownerId) === verifiedClubOwner && Number.isSafeInteger(ownerId) && ownerId > 0);
 // A product whose service is switched off here is neither listed nor added.
 const diamondsEnabled = process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' && diamondSwitch();
 const hiddenProducts = [...(paidEntryEnabled ? [] : ['club-entry']), ...(diamondsEnabled ? [] : [DIAMOND_PLUGIN_ID])];
@@ -1212,7 +1216,7 @@ function payFundedBounty(t, userId, amount, source) {
 }
 
 const organizerChips = createOrganizerChips({ db });
-const organizerClubs = createOrganizerClubs({ db, paidEntry: paidEntryEnabled });
+const organizerClubs = createOrganizerClubs({ db, paidEntry: paidEntryEnabled, permitsVerifiedEntry });
 const clubEventResults = createClubEventResults(db);
 // Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
@@ -3943,7 +3947,7 @@ const server = http.createServer(async (req, res) => {
         const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
-        club.verifiedMembershipAvailable = paidEntryEnabled && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100);
+        club.verifiedMembershipAvailable = permitsVerifiedEntry(club.ownerId) && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100);
         club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
           && !!await paidClubEntry(club.entryFeeCents, club.ownerId);
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
@@ -3974,7 +3978,8 @@ const server = http.createServer(async (req, res) => {
       if (match?.[2] === 'free-week') return json(res,200,organizerClubs.startFreeWeek({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'entry') {
-        if (!paidEntryEnabled) refusePaidClubEntry();
+        if (!paidEntryEnabled && (!permitsVerifiedEntry(Number(match[1])) ||
+          body.membership !== 'verified' || body.tierId !== undefined)) refusePaidClubEntry();
         if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
         clubVerificationLimiter.record(actor.id);
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
