@@ -2150,6 +2150,15 @@ export class PokerTable {
       p.rebuyPrompted = true;
       // Kept on the player so a refresh or reconnect can bring the timed prompt back.
       p.rebuyOfferUntil = until;
+    }
+    // A restart may replay the last checkpoint. Never show a later deadline on replay.
+    if (this.tournament && this.hooks.saveRebuyWindow?.(this) === false) {
+      for (const p of busted) { p.rebuyPrompted = false; p.rebuyOfferUntil = 0; }
+      this.rebuyHoldUntil = 0;
+      this.nextHandAt = now + 1000;
+      return true;
+    }
+    for (const p of busted) {
       this.emit({
         type: 'rebuy_offer',
         playerId: p.id,
@@ -2186,9 +2195,13 @@ export class PokerTable {
   declineRebuy(playerId) {
     const player = this.seatOf(playerId)?.player;
     if (!player) return;
+    if (player.rebuyPrompted) {
+      const deadline = player.rebuyOfferUntil;
+      this.clearRebuyHold(playerId);
+      // Keep the offer identity for retries, but never show the declined prompt.
+      player.rebuyOfferUntil = deadline;
+    }
     player.rebuyDeclined = true;
-    player.rebuyPrompted = false;
-    player.rebuyOfferUntil = 0;
   }
 
   /** Recompute this flight's blinds when the shared tournament level moved. */

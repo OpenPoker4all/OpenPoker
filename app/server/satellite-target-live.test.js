@@ -78,6 +78,15 @@ test('a played satellite final saves both places and auto-registers its winner i
   const sockets = [];
   try {
     const { winner, users } = await playSatellite(srv, sockets);
+    const socket = srv.socket(users.find(u => u.user.id === winner.id).token);
+    sockets.push(socket);
+    await socket.opened;
+    socket.send({ type: 'join_table', tableId: 'tourney-' + SATELLITE, rejoin: true });
+    const { finish } = await socket.next(m => m.type === 'tournament_finish', 3000);
+    assert.equal(finish.id, winner.id);
+    assert.equal(finish.ticket, 'Live Target');
+    assert.equal(finish.seatStatus, 'registered');
+    assert.equal(finish.targetId, TARGET);
     for (const user of users) {
       const result = (await srv.get('/api/tournaments/'+SATELLITE,{token:user.token})).data;
       assert.equal(result.satelliteSeatOutcome?.status, user.user.id===winner.id ? 'registered' : undefined);

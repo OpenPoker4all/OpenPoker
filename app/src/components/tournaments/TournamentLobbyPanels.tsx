@@ -168,7 +168,7 @@ export function PlayersPanel({ t, d, meId, query, targetName }: { t: any; d: Tou
   const q = query.trim().toLowerCase();
   const rows = d.players.filter((p) => !q || p.nick.toLowerCase().includes(q));
   if (!d.players.length) return <>{seatMessage && <p className="tl-empty" role="status">{seatMessage}</p>}<p className="tl-empty">{t.status === 'completed' ? 'This tournament has finished.' : t.status === 'running' ? 'No one is seated right now.' : 'Registered accounts appear here.'}</p></>;
-  const bounty = t.mode === 'BOUNTY';
+  const bounty = t.mode === 'BOUNTY' || t.mode === 'MYSTERY';
   const flip = t.ruleset === 'play_flip_go' && !t.chip_economy;
   const results = t.status === 'completed';
   const chips = !results;

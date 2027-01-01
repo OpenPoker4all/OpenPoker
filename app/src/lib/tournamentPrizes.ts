@@ -77,7 +77,7 @@ export function placesPaidLabel(payouts: readonly PayoutRow[]): string {
  * field size is unknown or the event is decided.
  */
 export function bubbleLabel(payouts: readonly PayoutRow[], playersLeft: number | null | undefined): string | null {
-  if (!payouts.length || playersLeft == null || playersLeft <= 1) return null;
+  if (!payouts.length || /^target_stack:\d+$/i.test(payouts[0].ticket ?? '') || playersLeft == null || playersLeft <= 1) return null;
   if (playersLeft <= payouts.length) return 'In the money';
   return `Bubble: ${ordinal(payouts.length + 1)}`;
 }
@@ -87,7 +87,12 @@ export function bubbleLabel(payouts: readonly PayoutRow[], playersLeft: number |
  * "2 / 2 Tickets". Once fewer players remain than seats, each of them holds a ticket, so the
  * count left is the players left. Null for an event that awards no tickets.
  */
-export function satelliteTicketsLabel(payouts: readonly PayoutRow[], playersLeft: number | null | undefined): string | null {
+export function satelliteTicketsLabel(payouts: readonly PayoutRow[], playersLeft: number | null | undefined, heroStack?: number): string | null {
+  const match = /^target_stack:(\d+)$/i.exec(payouts[0]?.ticket ?? '');
+  if (match) {
+    const target = Number(match[1]).toLocaleString(appLocale());
+    return heroStack == null ? `Target ${target}` : `${heroStack.toLocaleString(appLocale())} / ${target} chips`;
+  }
   const total = payouts.filter((row) => !!row.ticket).length;
   if (!total) return null;
   const left = playersLeft == null ? total : Math.max(0, Math.min(total, playersLeft));
@@ -185,11 +190,11 @@ export function emptyPrizePoolText(
 
 /** The table's prize text: a satellite's tickets, Play Money chips, or money for other wallets. */
 export function tablePrizeText(
-  tournament: { payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },
+  tournament: { heroStack?: number; payouts?: readonly PayoutRow[]; playersLeft?: number | null; prizePool?: number },
   walletKind: string | undefined,
   formatMoney: (amount: number) => string,
 ): string {
-  const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
+  const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft, tournament.heroStack);
   if (tickets) return tickets;
   const pool = Number(tournament.prizePool) || 0;
   return prizeAmount(pool, walletKind, formatMoney);
@@ -198,7 +203,7 @@ export function tablePrizeText(
 /** The smallest prize still paid: its ticket or amount. Null while there is nothing to win. */
 export function minCashText(payouts: readonly PayoutRow[], formatMoney: (amount: number) => string): string | null {
   const last = payouts[payouts.length - 1];
-  if (last?.ticket) return `${last.ticket} ticket`;
+  if (last?.ticket) return formatSatelliteTicket(last.ticket);
   return Number(last?.amount) > 0 ? formatMoney(Number(last.amount)) : null;
 }
 
@@ -206,7 +211,7 @@ export type BubbleStatus = { kind: 'away' | 'bubble' | 'itm'; toMoney: number };
 
 /** Where the field stands against the money: players still to bust, on the bubble, or in the money. */
 export function bubbleStatus(payouts: readonly PayoutRow[], playersLeft: number | null | undefined): BubbleStatus | null {
-  if (!payouts.length || playersLeft == null || playersLeft <= 1) return null;
+  if (!bubbleLabel(payouts, playersLeft) || playersLeft == null) return null;
   const toMoney = Math.max(0, playersLeft - payouts.length);
   if (toMoney === 0) return { kind: 'itm', toMoney };
   return { kind: toMoney === 1 ? 'bubble' : 'away', toMoney };
@@ -232,7 +237,7 @@ export function finishRefundText(evt: FinishEvent, formatMoney: (amount: number)
 
 /** What a finisher won, as the headline says it: the ticket, the bounties alone out of the money, or the prize. */
 export function finishPrizeText(evt: FinishEvent, formatMoney: (amount: number) => string): string {
-  if (evt.ticket) return `${evt.ticket} ticket`;
+  if (evt.ticket) return formatSatelliteTicket(evt.ticket);
   const amount = Number(evt.payout ?? evt.prize ?? 0);
   const split = finishBreakdown(evt, formatMoney);
   return split && !(amount > 0) ? `${split.bounty} in bounties` : formatMoney(amount);

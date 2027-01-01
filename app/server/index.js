@@ -1771,6 +1771,10 @@ function getLiveTable(id) {
       }
       return serviceCanDeal(table, true);
     },
+    saveRebuyWindow: table => {
+      const room = TOURNAMENT_ROOMS.get(table.cfg.tournamentId);
+      return !room || saveTournamentRoom(room, { voidLiveHands: true, forReload: true }).ok;
+    },
     mayRebuy: (table,p) => {
       const t = table.tournament;
       return !!t?.rebuy_max && !TOURNAMENT_ROOMS.get(table.cfg.tournamentId)?.deal && t.level <= t.rebuy_until_level &&
@@ -1933,6 +1937,9 @@ function getLiveTable(id) {
       try {
         if (table.tournament?.targetStack) {
           consumeTournamentEntry(table,p.id);
+          const source = db.prepare('SELECT * FROM tournaments WHERE id=?').get(table.cfg.tournamentId);
+          const result = source && satelliteResult(source, p.id);
+          if (result) for (const client of LIVE_TABLES.get(table.cfg.id).clients) sendTournamentFinish(client, source, table.cfg.id, result);
           return; // Target tickets were already settled with the saved hand.
         }
         if (!table.progressiveBounty) consumeTournamentEntry(table, p.id);
@@ -2898,17 +2905,62 @@ function settleDeferredPrizes(t, room) {
   }
 }
 
+function satelliteReceipt(t, userId) {
+  if (!t.target_tournament_id || !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='satellite_target_receipts'").get()) return null;
+  return db.prepare(`SELECT status,target_tournament_id FROM satellite_target_receipts
+    WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`)
+    .get(t.id, userId, 'satellite:ticket:' + t.id + satelliteRunKey(t)) || null;
+}
+
+// A target-stack qualifier leaves the table as soon as the award posts. Their seat
+// can be gone before the tournament closes and is never a spectator redirect.
+function satelliteResult(t, userId) {
+  const reference = 'satellite:ticket:' + t.id + satelliteRunKey(t);
+  const targetStack = /^target_stack:\d+$/.test(t.ticket || '');
+  const won = db.prepare(`SELECT u.nick FROM transactions x JOIN users u ON u.id=x.user_id
+    WHERE x.tournament_id=? AND x.user_id=? AND x.kind='satellite_win' AND x.reference=?`).get(t.id, userId, reference);
+  if (won) {
+    const saved = !targetStack && finalStandings(db, t)?.players.find(p => p.id === userId);
+    return { id: userId, nick: won.nick, payout: saved?.payout ?? 0, ticket: targetStack ? 'Satellite ticket' : t.ticket,
+      ...(saved?.rank ? { place: saved.rank } : { finish: 'Qualified' }) };
+  }
+  if (!targetStack || t.status !== 'completed') return null;
+  const row = completedTargetStackResults(db, t, reference)?.find(p => p.id === userId);
+  return row && { ...row, place: row.rank, finish: row.rank ? undefined : row.finish };
+}
+
+function recoverSatelliteResult(ws, tableId, tournamentId) {
+  if (typeof tableId !== 'string' || !tableId.startsWith('tourney-')) return false;
+  // A retired table has no live room. Check the two possible flight IDs against
+  // the indexed tournament records before reading any history.
+  const slug = tableId.slice('tourney-'.length);
+  const candidates = db.prepare(`SELECT * FROM tournaments WHERE id IN (?,?) AND mode='SATELLITE'
+    AND status IN ('running','completed') AND NOT chip_economy`)
+    .all(tournamentId || slug, tournamentId || slug.replace(/-\d+$/, ''));
+  const t = candidates.find(row => row.id === tournamentId || db.prepare(
+    'SELECT 1 FROM hands WHERE tournament_id=? AND table_id=? LIMIT 1').get(row.id, tableId));
+  if (!t || !canViewTournament(t.id, ws.userId)) return false;
+  const result = satelliteResult(t, ws.userId);
+  if (!result) return false;
+  sendTournamentFinish(ws, t, tableId, result);
+  return true;
+}
+
 // Send a player's own place before the flight can break, and again on a
 // rejoin. A spectator must never receive somebody else's finish dialog.
 function sendTournamentFinish(client, t, tableId, row, bounty = {}) {
   const { id, nick, place, payout, ticket } = row;
   if (client.readyState !== 1 || client.userId !== id) return;
+  const seat = ticket && t.mode === 'SATELLITE' ? satelliteReceipt(t, id) : null;
   // Report only a posted refund for this player and run, including after a reconnect.
   const refund = t.bubble_protection && t.payout_curve === 'gg' && !t.chip_economy
     ? db.prepare("SELECT amount FROM transactions WHERE user_id=? AND tournament_id=? AND kind='bubble_protection' AND reference=?")
       .get(id, t.id, `bubble:${t.id}:${id}${ggRunKey(t)}`) : null;
   client.send(JSON.stringify({ type: 'tournament_finish', tableId, tournamentId: t.id,
     finish: { id, nick, place, payout, ticket, tableName: t.name, playChips: hasWholeChips(t),
+      ...(row.finish ? { finish: row.finish } : {}),
+      ...(row.provisional ? { provisional: true } : {}),
+      ...(seat ? { seatStatus: seat.status, targetId: seat.target_tournament_id } : {}),
       chipEconomy: !!t.chip_economy, ...bounty, ...(refund ? { bubbleRefund: refund.amount } : {}) } }));
 }
 
@@ -2935,7 +2987,11 @@ function recoverTournamentFinish(ws, room, tableId) {
   // Re-entry can change a provisional place. Prefer the completed run's
   // saved award, which also includes any previously distributed deal share.
   const final = finalStandings(db, t)?.players.find(p => p.id === ws.userId);
-  if (!final && (t.reentry_max || t.rebuy_max || t.addon_chips)) return false;
+  if (!final && (t.reentry_max || t.rebuy_max || t.addon_chips)) {
+    if (!t.rebuy_max || t.status !== 'running' || t.reentry_max) return false;
+    sendTournamentFinish(ws, t, tableId, { ...row, provisional: true, payout: 0 });
+    return true;
+  }
   const result = final ? { ...final, place: final.rank } :
     { ...row, payout: finishAmount(room, row.id, row.payout), ticket: room.payouts().find(p => p.place === row.place)?.ticket };
   sendTournamentFinish(ws, t, tableId, result, finishBounty(t, room.tournament, ws.userId));
@@ -2960,6 +3016,14 @@ function makeTournamentRoom(t) {
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(t.id);
         db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(t.id);
         deleteTournamentRoomState(t.id);
+        const results = completedTargetStackResults(db, t) || [];
+        const byPlayer = new Map(results.map(row => [row.id, row]));
+        for (const flight of room.flights) {
+          for (const client of LIVE_TABLES.get(flight.id)?.clients || []) {
+            const row = byPlayer.get(client.userId);
+            if (row) sendTournamentFinish(client, t, flight.id, { ...row, place: row.rank, finish: row.rank ? undefined : row.finish });
+          }
+        }
       },
       persistSatelliteWinners: ({ tournamentId, winners }) => {
         // Busted places of a re-entry satellite were recorded provisionally; pay their seats and
@@ -2994,6 +3058,11 @@ function makeTournamentRoom(t) {
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(tournamentId);
         db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(tournamentId);
         deleteTournamentRoomState(tournamentId);
+        for (const winner of winners) {
+          for (const client of LIVE_TABLES.get(winner.tableId)?.clients || []) {
+            sendTournamentFinish(client, t, winner.tableId, { ...winner, place: null, finish: 'Qualified', payout: 0 });
+          }
+        }
       },
       // Once per run: a room restored from before the cutoff takes the cutoff again, and must
       // find the eliminated players' bounties already in the pool.
@@ -3107,6 +3176,11 @@ function makeTournamentRoom(t) {
         if (!provisional && (payout > 0 || finishBounty.bountyWon > 0) && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...finishBounty });
         const offer = table && reentryOffer({ reentryMax: t.reentry_max, lateRegOpen: room.isLateRegOpen(), payout,
           entriesUsed: getReentryRecord(db, t.id, playerId)?.entries, buyin: t.buyin, fee: t.fee });
+        if (table && !offer && provisional && t.rebuy_max && !t.reentry_max) {
+          for (const client of LIVE_TABLES.get(tableId).clients) {
+            sendTournamentFinish(client, t, tableId, { id: playerId, nick, place, payout: 0, provisional: true });
+          }
+        }
         if (table && !offer && !provisional && !ticket) {
           for (const client of LIVE_TABLES.get(tableId).clients) {
             sendTournamentFinish(client, t, tableId, { id: playerId, nick, place, payout: finishAmount(room, playerId, payout) }, finishBounty);
@@ -3225,6 +3299,11 @@ function makeTournamentRoom(t) {
           table.tournament.winner = { ...award, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
+          if (t.mode === 'SATELLITE' && !t.chip_economy && !room.tournament.targetStack) {
+            for (const client of LIVE_TABLES.get(tableId).clients) {
+              sendTournamentFinish(client, t, tableId, { id: playerId, nick, place: 1, payout: 0, ticket: t.ticket });
+            }
+          }
           if (!crownEdition) table.emit({ type: 'tourney_win', ...award, tableName: table.cfg.name });
         }
         if (table && crownEdition) {
@@ -4861,10 +4940,7 @@ const server = http.createServer(async (req, res) => {
       const search=(url.searchParams.get('playersSearch')||'').trim().toLowerCase().slice(0,128);
       const matched=search ? lobbyPlayers.filter(p=>p.nick.toLowerCase().includes(search)) : lobbyPlayers;
       const viewer = userByToken(tokenFrom(req));
-      const satelliteSeatOutcome = viewer && ticketReference && t.target_tournament_id && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='satellite_target_receipts'").get()
-        ? db.prepare(`SELECT status,target_tournament_id FROM satellite_target_receipts
-            WHERE source_tournament_id=? AND user_id=? AND ticket_reference=?`).get(id, viewer.id, ticketReference) || null
-        : null;
+      const satelliteSeatOutcome = viewer && ticketReference ? satelliteReceipt(t, viewer.id) : null;
       const entrantId = viewer?.id;
       const previous = lastResult(db, t, entrantId);
       const entries = entrantId && counts.get(entrantId);
@@ -5111,6 +5187,11 @@ const server = http.createServer(async (req, res) => {
       if (!t.rebuy_max || !usesGgReloadControls(t)) return json(res, 400, { error: 'Rebuys are not enabled for this tournament' });
       const table = room.tableOf(u.id);
       const seat = table?.seatOf(u.id);
+      const offerKey = body?.idempotencyKey;
+      if (seat?.player?.rebuyDeclined || (typeof offerKey === 'string' && offerKey.startsWith('bust-') &&
+          (!seat?.player?.rebuyPrompted || offerKey !== 'bust-' + seat.player.rebuyOfferUntil))) {
+        return json(res, 409, { error: 'Rebuy offer is no longer current' });
+      }
       // The client closes the prompt at the deadline itself, so the deadline is already past.
       if (seat?.player && (Number(seat.player.stack) || 0) <= 0 && seat.player.rebuyOfferUntil > 0 && Date.now() >= seat.player.rebuyOfferUntil) {
         return json(res, 409, { error: 'The time to rebuy has run out' });
@@ -5177,6 +5258,30 @@ const server = http.createServer(async (req, res) => {
       if (bustedBeforeRebuy) table.clearRebuyHold(u.id);
       broadcastState(table);
       return json(res, 200, { ok: true, ...rebuyResult, prizePool: room.tournament.prizePool });
+    }
+
+    if (p.startsWith('/api/tournaments/') && p.endsWith('/rebuy/decline') && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      const id = p.split('/')[3];
+      const body = await readBody(req);
+      const room = TOURNAMENT_ROOMS.get(id);
+      const table = room?.tableOf(u.id);
+      const player = table?.seatOf(u.id)?.player;
+      const deadline = Number(body?.offerUntil);
+      if (!room || !table || !player || !Number.isFinite(deadline) || deadline <= 0 || Number(player.rebuyOfferUntil) !== deadline) {
+        return json(res, 409, { error: 'Rebuy offer is no longer current' });
+      }
+      if (player.rebuyDeclined) return json(res, 200, { ok: true, duplicate: true });
+      if (!player.rebuyPrompted || Date.now() >= deadline) return json(res, 409, { error: 'Rebuy offer expired' });
+      const { nextHandAt, rebuyHoldUntil } = table;
+      table.declineRebuy(u.id);
+      if (!saveTournamentRoom(room, { voidLiveHands: true, forReload: true }).ok) {
+        Object.assign(table, { nextHandAt, rebuyHoldUntil });
+        Object.assign(player, { rebuyPrompted: true, rebuyDeclined: false, rebuyOfferUntil: deadline });
+        return json(res, 503, { error: 'Could not save your decision. Please try again.' });
+      }
+      broadcastState(table);
+      return json(res, 200, { ok: true, offerUntil: deadline });
     }
 
     if (p.startsWith('/api/tournaments/') && p.endsWith('/addon') && req.method === 'POST') {
@@ -7400,6 +7505,8 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ type: 'error', error: BATTLE_ROYALE_UNAVAILABLE }));
       }
       const table = getLiveTable(msg.tableId);
+      if (!msg.observe && ws.userId && (!table || table.tournament?.mode === 'SATELLITE') &&
+          recoverSatelliteResult(ws, msg.tableId, table?.cfg.tournamentId)) return;
       if (!table) {
         // Only a known retired flight can redirect, and only to the caller's own seat.
         if (!msg.observe && ws.userId) {
