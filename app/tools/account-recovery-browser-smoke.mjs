@@ -66,6 +66,14 @@ try {
     await page.type('#login-id', 'NewPlayer');
     await press('Create account');
     assert.deepEqual(await credentials(), ['NewPlayer', ''], 'reselecting the active tab keeps typed text');
+    if (width === 390) {
+      await fill('#login-id', 'forgetful'); // Already registered in this sandbox.
+      await page.type('#login-password', OLD);
+      const rejected = page.waitForResponse(r => r.url().endsWith('/api/auth/register'));
+      await press('Create account & play→');
+      assert.equal((await rejected).ok(), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem('ggpoker.rememberLogin')), 'ReturningPlayer');
+    }
     await press('Log in');
     assert.deepEqual(await credentials(), ['ReturningPlayer', '']);
     await page.browserContext().close();

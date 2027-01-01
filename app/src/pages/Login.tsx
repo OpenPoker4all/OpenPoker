@@ -139,17 +139,18 @@ export function Login() {
     const names = mode === 'register' ? signupNames(id) : null;
     if (mode === 'register' && !names) { setErr('Use 3 to 20 letters (A–Z), digits or spaces. Dots, dashes and underscores work too.'); return; }
     if (names && pw.length < MIN_PASSWORD_LENGTH) { setErr('Password must be at least 6 characters'); return; }
-    saveLoginId(id);
     setBusy(true);
     try {
       const current = await ensureCurrentVersion();
       if (!current) return; // the page is being replaced
       if (!names) {
         await login(id, pw);
+        saveLoginId(id);
         sound.play('coin');
         toast({ kind: 'success', title: 'Welcome back', body: 'Good luck at the tables!' });
       } else {
         const kept = await register({ ...names, password: pw, email });
+        saveLoginId(id);
         sound.play('coin');
         toast(kept
           ? { kind: 'reward', title: 'Account created', body: 'Your chips, tickets and progress came with you.' }
