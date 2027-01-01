@@ -229,3 +229,21 @@ test('the lobby clock distinguishes hand levels and operator pauses from timed l
   assert.equal(clock().levelEndsAt, null);
   assert.equal(clock().handsToNextLevel, 1);
 });
+
+test('a future synchronized event never advertises a break before it starts', () => {
+  const before = (minute, now) => tournamentLobby({
+    t: { ...base, start_at: new Date(START + minute * 60000).toISOString(),
+      payout_curve: 'gg', break_every_min: 60, break_len_min: 5, break_sync_min: 55 },
+    room: null, now: START + now * 60000,
+  });
+  for (const now of [10, 56]) {
+    const later = before(80, now);
+    assert.equal(later.breaks.onBreak, false);
+    assert.equal(later.breaks.nextBreakAt, START + 115 * 60000);
+    assert.equal(later.nextBreak.startAt, later.breaks.nextBreakAt);
+  }
+  const inside = before(57, 10);
+  assert.equal(inside.breaks.onBreak, false);
+  assert.equal(inside.breaks.nextBreakAt, START + 57 * 60000);
+  assert.equal(inside.nextBreak.endAt, START + 60 * 60000);
+});

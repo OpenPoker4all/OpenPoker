@@ -119,11 +119,16 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   // A deal fixes the pool just like the authoritative register endpoint does.
   // Keep the lobby action in lockstep so a stale countdown cannot advertise entry.
   if (room?.deal || room?.dealLocksPool?.() || room?.goPlaces) lateReg.open = false;
-  const nextBreak = nextBreakWindow(t, now);
+  const start = Date.parse(t.start_at);
+  const upcoming = t.payout_curve === 'gg' && start > now;
+  const window = nextBreakWindow(t, upcoming ? start : now);
+  // A tournament starting inside a synchronized break observes only its remaining time.
+  const nextBreak = upcoming && window?.active
+    ? { ...window, active: false, startAt: start, durationMs: window.endAt - start } : window;
   const breaks = t.payout_curve === 'gg' && nextBreak
     ? { onBreak: nextBreak.active, nextBreakAt: nextBreak.active ? null : nextBreak.startAt,
         breakEndsAt: nextBreak.active ? nextBreak.endAt : null }
-    : breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
+    : breakState(breakSchedule(t), Math.max(now, start));
   const extra = { minPlayers: minimumField(t) };
   if (nextBreak) extra.nextBreak = nextBreak;
   if (room?.tournament?.mysteryPool) extra.mysteryPool = mysteryPoolSummary(room.tournament.mysteryPool);
