@@ -40,7 +40,7 @@ import { Organizers } from './pages/Organizers';
 import { Creators } from './pages/Creators';
 import { ClubCasinoSite } from './pages/ClubCasinoSite';
 import { useI18n } from './lib/i18n';
-import { isPublicPath } from './lib/entryRoute';
+import { isPublicPath, resolveTenantSubdomain } from './lib/entryRoute';
 import { lazyPage } from './lib/lazyPage';
 
 const Admin = lazyPage(() => import('./pages/Admin').then((m) => m.Admin));
@@ -86,14 +86,6 @@ function NotFound() {
       </div>
     </PageShell>
   );
-}
-
-function resolveTenantSubdomain(): string | null {
-  if (typeof window === 'undefined') return null;
-  const host = window.location.hostname.toLowerCase();
-  const match = host.match(/^([a-z0-9-]+)\.openplayers\.live$/);
-  if (!match || match[1] === 'www' || match[1] === 'staging') return null;
-  return match[1];
 }
 
 function CreatorSubdomainLanding() {
@@ -237,7 +229,7 @@ function AppContent() {
   // Right after a phone sign-up: install the app (or explicitly continue in
   // the browser). Android gets the native install prompt, iOS the Home Screen
   // steps.
-  if (installGate && !publicTenant) {
+  if (installGate && (!publicTenant || (user && path.startsWith('/c/')))) {
     return (
       <ScaleStage>
         {/* The code first: installing leaves this page, and the code with it. */}
