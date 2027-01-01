@@ -1885,3 +1885,32 @@ test('saved Go hand distinguishes the returned ante layer from contested chips',
   assert.deepEqual(hand.players.map(p=>[p.id,p.stack,p.totalBet,p.returned||0,p.win]),
     [[136,61000,1,24,2],[409,0,1,0,0]]);
 });
+
+test('hand-for-hand counts hands already in progress on the first synchronized round', () => {
+  for (const reason of ['bubble', 'final_table']) {
+    const { room } = harness({ seats: 3, tournament: {
+      payoutCurve: 'gg', prizePool: 60_000, entrants: reason === 'bubble' ? 10 : 60,
+      handForHandEnabled: true, featuredFinalTable: reason === 'final_table',
+      registrationClosesAt: Date.now() - 1000, startingStack: 10_000,
+    } });
+    const [fast, slow] = [1, 2].map(index => {
+      const table = room.ensureFlight(index);
+      table.holdStart = true;
+      for (const seat of [0, 1]) {
+        const id = index * 2 + seat;
+        table.sit({ id, nick: 'P' + id }, seat, 10_000);
+      }
+      table.street = 'preflop';
+      return table;
+    });
+    room.syncLifecycle();
+    assert.equal(room.tournament.handForHandReason, reason);
+    fast.street = 'ended';
+    room.syncLifecycle();
+    assert.equal(room.canStartHand(fast), false, 'no second deal while the first round is live');
+    slow.street = 'ended';
+    assert.equal(room.canStartHand(fast), true);
+    assert.equal(room.canStartHand(fast), false);
+    assert.equal(room.canStartHand(slow), true);
+  }
+});

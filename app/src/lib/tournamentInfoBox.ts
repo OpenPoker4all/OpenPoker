@@ -5,6 +5,8 @@ type PayoutRow = { place: number; amount: number; ticket?: string };
 export type InfoBoxTournament = {
   level?: number;
   nextBlindAt?: number | null;
+  handsToNextLevel?: number;
+  pausedAt?: number;
   breakUntil?: number | null;
   registrationClosesAt?: number | null;
   payouts?: readonly PayoutRow[];
@@ -37,6 +39,13 @@ function clockText(deadline: number | null | undefined, now: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+export function levelText(t: InfoBoxTournament, now: number): string {
+  const count = t.handsToNextLevel;
+  const remaining = count == null ? clockText(t.nextBlindAt, t.pausedAt ?? now)
+    : count + (count === 1 ? ' hand' : ' hands');
+  return t.pausedAt ? 'Paused · ' + remaining : remaining;
+}
+
 /** Late registration left, GG-style: "34 sec", "12 min", "1h 35m"; null once it has closed. */
 export function lateRegText(closesAt: number | null | undefined, now: number): string | null {
   const left = Number(closesAt) - now;
@@ -63,9 +72,21 @@ export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: strin
         : { prizeLabel: 'Prize pool', prize: amount(Number(t.prizePool) || 0) };
   return {
     level: `Level ${t.level ?? 1}`,
-    clock: clockText(onBreak ? t.breakUntil : t.nextBlindAt, now),
+    clock: onBreak && !t.pausedAt ? clockText(t.breakUntil, now) : levelText(t, now),
     lateReg: lateRegText(t.registrationClosesAt, now),
     ...prize,
     playersLeft: t.playersLeft != null ? t.playersLeft.toLocaleString(appLocale()) : '—',
   };
+}
+
+// A break may start or end between lobby polls. Only project the window the server announced.
+export function lobbyBreak(
+  schedule: { onBreak: boolean; breakEndsAt: number | null; nextBreakAt: number | null } | undefined,
+  minutes: number, now: number,
+) {
+  if (!schedule) return null;
+  const start = schedule.nextBreakAt;
+  if (!schedule.onBreak && start && start > now) return { active: false, at: start };
+  const end = schedule.onBreak ? schedule.breakEndsAt : start && start + minutes * MINUTE;
+  return end && end > now ? { active: true, at: end } : null;
 }

@@ -7,6 +7,14 @@ export type TournamentBadge = {
   readonly tone: 'gold' | 'violet' | 'crimson' | 'emerald' | 'cyan' | 'amber' | 'slate';
 };
 
+export function bubbleProtectionText(t: { bubbleProtectedPlaces?: number }, registrationOpen: boolean): string {
+  const count = t.bubbleProtectedPlaces;
+  if (count == null) return '';
+  if (registrationOpen) return 'At 10+ entries, protected early registrants get their buy-in and fee back on the bubble';
+  if (!count) return 'Unavailable (requires at least 10 entries)';
+  return count + (count === 1 ? ' place' : ' places') + ' outside the money — early registrants get their buy-in and fee back';
+}
+
 export function tournamentFormatBadges(t: any, max = 3): TournamentBadge[] {
   if (!t) return [];
   const badges: TournamentBadge[] = [];
@@ -46,7 +54,7 @@ export function tournamentFormatBadges(t: any, max = 3): TournamentBadge[] {
   if (t.phase_type === 'final') badges.push({ key: 'final', label: 'Final Phase', tone: 'gold' });
   if (t.featured_final_table) badges.push({ key: 'fft', label: 'FFT', tone: 'gold' });
   if (t.time_limit_min > 0) badges.push({ key: 'survival', label: `${t.time_limit_min}m Survival`, tone: 'crimson' });
-  if (t.bubble_protection) badges.push({ key: 'bubble', label: 'Bubble Prot.', tone: 'emerald' });
+  if (t.bubbleProtectedPlaces > 0) badges.push({ key: 'bubble', label: 'Bubble Prot.', tone: 'emerald' });
   if (t.structure_type && t.structure_type !== 'aof_step') badges.push({ key: 'bbante', label: 'BB Ante', tone: 'slate' });
 
   return badges.slice(0, max);

@@ -739,6 +739,7 @@ export class TournamentRoom {
     }
     this.adminPauseReason = String(reason || '').trim().slice(0, 500);
     this.tournament.adminPaused = true;
+    this.tournament.adminPausedAt = this.adminPausedAt;
     this.tournament.adminPauseReason = this.adminPauseReason;
     for (const f of this.flights) this.ops.broadcast?.(f.id);
     return { ok: true, paused: true, pausedAt: this.adminPausedAt, reason: this.adminPauseReason };
@@ -750,6 +751,7 @@ export class TournamentRoom {
     this.adminPausedAt = now;
     this.adminPauseReason = String(snapshot.adminPause.reason || '');
     this.tournament.adminPaused = true;
+    this.tournament.adminPausedAt = this.adminPausedAt;
     this.tournament.adminPauseReason = this.adminPauseReason;
     const startedAt = Number(snapshot.levelStartedAt);
     if (startedAt) this.tournament.levelStartedAt = resumeLevelStart(this.tournament, startedAt, Number(snapshot.adminPause.at), now);
@@ -764,6 +766,7 @@ export class TournamentRoom {
     this.adminPausedAt = null;
     this.adminPauseReason = '';
     delete this.tournament.adminPaused;
+    delete this.tournament.adminPausedAt;
     delete this.tournament.adminPauseReason;
     for (const f of this.flights) {
       this.ops.table?.(f.id)?.maybeStart?.();
@@ -1671,6 +1674,12 @@ export class TournamentRoom {
       this.handForHand = h4hActive;
       this.tournament.handForHand = h4hActive;
       this.h4hDealt.clear();
+      // The first sweep can follow the opening deals. Those hands belong to round one.
+      if (h4hActive) {
+        for (const flight of this.flights) {
+          if (this.ops.table(flight.id)?.handInProgress()) this.h4hDealt.add(flight.id);
+        }
+      }
     }
     this.tournament.handForHandReason = !h4hActive ? null : moneyBubble ? 'bubble' : 'final_table';
     this.tournament.bubbleLeft = paidPlaces > 0 && alive.length > paidPlaces ? alive.length - paidPlaces : 0;

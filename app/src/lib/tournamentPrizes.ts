@@ -24,6 +24,8 @@ export interface FinishEvent {
   ticket?: string;
   /** Progressive knockout events: bounties this player won (the champion's own bounty included). */
   bountyWon?: number;
+  /** Bubble-protection credit returned separately from tournament winnings. */
+  bubbleRefund?: number;
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd". */
@@ -221,6 +223,11 @@ export function finishBreakdown(evt: FinishEvent, formatMoney: (amount: number) 
   if (!bounty || evt.ticket) return null;
   const regular = Math.max(0, Number(evt.payout ?? evt.prize ?? 0) || 0);
   return { regular: formatMoney(regular), bounty: formatMoney(bounty), total: formatMoney(regular + bounty) };
+}
+
+export function finishRefundText(evt: FinishEvent, formatMoney: (amount: number) => string): string | null {
+  const amount = Math.max(0, Number(evt.bubbleRefund) || 0);
+  return amount > 0 ? formatMoney(amount) : null;
 }
 
 /** What a finisher won, as the headline says it: the ticket, the bounties alone out of the money, or the prize. */

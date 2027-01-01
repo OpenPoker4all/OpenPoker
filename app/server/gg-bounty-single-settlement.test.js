@@ -35,3 +35,11 @@ test('a two-entry Mystery Bounty still pays out its funded bounties', { timeout:
   assert.equal(result.status, 'completed');
   assert.equal(result.bounties, 2 * 1000, 'the undrawn bounty money goes to the champion');
 });
+
+test('every connected PKO finisher gets their own award across a table break and recovers a bubble refund', { timeout: 200_000 }, async () => {
+  const result = await playToFinish('gg-bounty-hunters-pko', 12, { formatWallet: true });
+  assert.deepEqual(result.findings, []);
+  assert.equal(result.personalFinishes, 11);
+  assert.equal(result.restoredRefund, 1080);
+  assert.equal(result.bounties, 6000);
+});
