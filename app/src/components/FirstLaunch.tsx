@@ -10,7 +10,8 @@ export function FirstLaunch() {
   };
 
   return (
-    <div className="welcome-screen" role="dialog" aria-modal="true" aria-label="Welcome to the app">
+    <details className="welcome-tips-inline">
+      <summary>How to play</summary>
       <div className="welcome-card">
         <button className="welcome-close" aria-label="Close" onClick={dismissFirstLaunch}>✕</button>
         <picture>
@@ -23,7 +24,7 @@ export function FirstLaunch() {
         <ul className="welcome-tips">
           <li>
             <b>1</b>
-            <span><b>Pick a table</b> in the Lobby — tap any table to open the buy-in sheet.</span>
+            <span><b>Pick a table</b> in the lobby. Watch first or choose a seat to play.</span>
           </li>
           <li>
             <b>2</b>
@@ -34,9 +35,9 @@ export function FirstLaunch() {
             <span><b>Collect as you play</b> — daily missions, tickets and the leaderboard live under Rewards.</span>
           </li>
         </ul>
-        <button className="btn btn-red btn-block install-primary" onClick={dismissFirstLaunch}>Start playing</button>
-        <button className="install-skip" onClick={seeRewards}>See rewards first</button>
+        <button className="btn btn-red btn-block install-primary" onClick={dismissFirstLaunch}>Got it</button>
+        <button className="install-skip" onClick={seeRewards}>Rewards</button>
       </div>
-    </div>
+    </details>
   );
 }

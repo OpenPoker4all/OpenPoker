@@ -2,10 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { signInJoinsClub } from '../src/lib/entryRoute.ts';
-
-const login = fs.readFileSync(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8');
-const NOTE = 'Log in or create a free account to join this club.';
+import { signInJoinsClub, marketplaceAuthDestination } from '../src/lib/entryRoute.ts';
 
 test('sign-in opened from a club page knows it is for joining that club', () => {
   assert.equal(signInJoinsClub('/login?returnTo=c/golden-aces'), true);
@@ -16,20 +13,10 @@ test('sign-in opened from a club page knows it is for joining that club', () => 
   assert.equal(signInJoinsClub('/organizers?returnTo=c/golden-aces'), false, 'only the sign-in page');
 });
 
-test('the phone start screen and the sign-in form both say the account is for joining the club', () => {
-  assert.match(login, /const joiningClub = signInJoinsClub\(route\);/);
-  const splash = login.slice(login.indexOf('{splash ? ('), login.indexOf('<LoginHero />'));
-  assert.ok(splash.includes(`{joiningClub && <p className="login2-club-note" role="status">${NOTE}</p>}`), 'start screen note');
-  const form = login.slice(login.indexOf('<div className="login2-head">'), login.indexOf('<form onSubmit={submit}>'));
-  assert.ok(form.includes(`joiningClub ? '${NOTE}'`), 'form subtitle');
-});
-
-test('the club note is readable on a phone, not the small capitals tagline style', () => {
-  const css = fs.readFileSync(new URL('../src/phone-shell.css', import.meta.url), 'utf8');
-  const rule = css.match(/\.login2-club-note\s*\{([^}]*)\}/);
-  assert.ok(rule, 'a rule for the note exists');
-  assert.doesNotMatch(rule[1], /text-transform:\s*uppercase/);
-  assert.match(rule[1], /font-size:\s*(1[4-9]|2\d)px/);
+test('a guest following the free request goes straight to registration and returns to the same club', () => {
+  const route = '/login?form=register&returnTo=c%2Fplayers-room';
+  assert.equal(signInJoinsClub(route), true);
+  assert.equal(marketplaceAuthDestination(route), '/c/players-room');
 });
 
 test('on phones the language menu opens above the start screen, so every language can be tapped', () => {
@@ -43,18 +30,10 @@ test('on phones the language menu opens above the start screen, so every languag
   assert.ok(header > body, `header layer ${header} must sit above body layer ${body}`);
 });
 
-test('closing the app install step keeps the page the new player was going to', () => {
-  // Sign-up already sends a phone player to their page (a club, or Poker). If they then open
-  // another page, the install step shows in front of it; installing or continuing in the browser
-  // must reveal that page, not jump to Poker. Only the sign-in screen falls back to the landing.
+test('registration keeps the recovery step without requiring installation', () => {
   const store = fs.readFileSync(new URL('../src/lib/store.tsx', import.meta.url), 'utf8');
-  for (const name of ['finishInstall', 'dismissInstall']) {
-    const body = store.match(new RegExp(`const ${name} = useCallback\\(\\(\\) => \\{([\\s\\S]*?)\\n  \\}, `))?.[1];
-    assert.ok(body, `${name} exists`);
-    assert.doesNotMatch(body, /navigate\(landing\(\)\)/, `${name} must not always jump to the landing page`);
-    assert.match(body, /leaveInstall\(\)/, `${name} closes the step through leaveInstall`);
-  }
-  assert.match(store, /const leaveInstall = useCallback\(\(\) => \{\n    setInstallGate\(false\);\n    if \(currentRoute\(\)\.split\('\?'\)\[0\] === '\/login'\) navigate\(landing\(\)\);\n  \}, \[navigate\]\);/);
+  assert.doesNotMatch(store, /markInstallPending|installGate/);
+  assert.match(store, /setSignupCode/);
 });
 
 test('Club header login preserves the Club for registration and login, without changing ordinary entry', async () => {

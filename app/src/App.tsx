@@ -26,12 +26,10 @@ import { MyPage } from './pages/MyPage';
 import { GGCare } from './pages/Ocean';
 import { Honeymoon } from './pages/Honeymoon';
 import { MobileNav } from './components/MobileNav';
-import { InstallApp } from './pages/InstallApp';
 import { SignupRecovery } from './components/SignupRecovery';
 import { EmailLinkPage, isEmailLinkPath } from './components/EmailLinkPage';
 import { LoadingScreen } from './components/splash/LoadingScreen';
 import { Reconnect } from './pages/Reconnect';
-import { FirstLaunch } from './components/FirstLaunch';
 import { QuickMenu } from './components/QuickMenu';
 import { Marketplace } from './pages/Marketplace';
 import { PlatformWorkspace } from './pages/PlatformWorkspace';
@@ -105,12 +103,12 @@ export default function App() {
       const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
       navigate('/login?' + query);
     }} />}
-    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
+    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || (!loading && (!user || path === '/login')) || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
   </>;
 }
 
 function AppContent() {
-  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, installGate, authOffline, firstLaunch, signupCode } = useApp();
+  const { route, navigate, toasts, dismissToast, loading, user, guest, splashDone, meta, authOffline } = useApp();
   const { lang } = useI18n();
   const tenantSubdomain = useMemo(() => resolveTenantSubdomain(), []);
 
@@ -226,18 +224,6 @@ function AppContent() {
     );
   }
 
-  // Right after a phone sign-up: install the app (or explicitly continue in
-  // the browser). Android gets the native install prompt, iOS the Home Screen
-  // steps.
-  if (installGate && (!publicTenant || (user && path.startsWith('/c/')))) {
-    return (
-      <ScaleStage>
-        {/* The code first: installing leaves this page, and the code with it. */}
-        {signupCode !== '' ? <SignupRecovery /> : <InstallApp />}
-      </ScaleStage>
-    );
-  }
-
   return (
     <ScaleStage>
       {tables.map(id => (
@@ -264,7 +250,7 @@ function AppContent() {
           <span aria-hidden="true">♠</span> My table{tables.length > 1 && ' · ' + id}
         </button>)}
       </div>}
-      {signupCode !== '' ? <SignupRecovery /> : firstLaunch && !publicTenant && <FirstLaunch />}
+      <SignupRecovery />
       <MobileNav />
       <QuickMenu />
       {user && <SeatOfferModal />}
