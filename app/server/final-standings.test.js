@@ -220,3 +220,36 @@ test('table deal shares and title reserve appear once in the saved standings for
     assert.equal(finalStandings(db, event(db)), null);
   } finally { db.close(); }
 });
+
+test('mystery standings include drawn envelopes and the undrawn remainder for this run', () => {
+  const db = fixture({ mode: 'MYSTERY', award_run: 'run-a', start_at: '2027-01-01T00:00:00.000Z' });
+  try {
+    db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference,created_at) VALUES(?,?,?,?,?,?,?)")
+      .run(1, 'mystery_bounty', 6000, 'PLAY', 'cup', 'bounty:cup:table:10:1:2027-01-01T00:00:00.000Z#run-a', '2027-01-01T00:01:00.000Z');
+    db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference,created_at) VALUES(?,?,?,?,?,?,?)")
+      .run(1, 'mystery_bounty', 2000, 'PLAY', 'cup', 'mystery-remainder:cup:2027-01-01T00:00:00.000Z#run-a', '2027-01-01T00:02:00.000Z');
+    db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference,created_at) VALUES(?,?,?,?,?,?,?)")
+      .run(1, 'mystery_bounty', 9000, 'PLAY', 'cup', 'bounty:cup:table:10:1:2026-12-31T00:00:00.000Z', '2026-12-31T00:01:00.000Z');
+    db.exec("UPDATE tournaments SET payout_curve='gg', award_run='run-a', start_at='2027-01-01T00:00:00.000Z'");
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 1, nick: 'Ana', prize: 100000, place: 1 }] });
+    assert.equal(finalStandings(db, event(db)).players[0].payout, 100000);
+    assert.equal(finalStandings(db, event(db)).players[0].bounty, 8000);
+  } finally { db.close(); }
+});
+
+test('funded Mystery credits match only the current run prefix in saved and live standings', () => {
+  const db = fixture({ mode: 'MYSTERY' });
+  try {
+    const start = '2027-01-01T10:00:00Z';
+    db.prepare("UPDATE tournaments SET award_run='edition', start_at=?").run(start);
+    const award = db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference) VALUES(1,'mystery_bounty',?,'PLAY','cup',?)");
+    award.run(7800, `bounty:cup@${start}#edition:draw:1`);
+    award.run(4000, `bounty:cup@${start}#edition2:draw:1`);
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 1, nick: 'Ana', prize: 10000, place: 1 }] });
+    const saved = JSON.parse(db.prepare('SELECT result FROM tournament_final_standings').get().result);
+    assert.equal(saved.players[0].bounty, 7800);
+    assert.equal(finalStandings(db, event(db)).players[0].bounty, 7800);
+  } finally { db.close(); }
+});

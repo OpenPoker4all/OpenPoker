@@ -1,4 +1,4 @@
-import { recoveredChampion } from '../lib/tournamentRecovery';
+import { finishStatus, recoveredChampion, replayedHand } from '../lib/tournamentRecovery';
 import { CrownCelebration } from '../components/CrownCelebration';
 import { SpinWheel } from '../components/SpinWheel';
 import { SPIN_TURN_MS } from '../lib/spinWheel';
@@ -623,6 +623,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       if (msg.type === 'state' || msg.type === 'state_patch') {
         const s = readState(msg) as TableState | null;
         if (!s) { ws.close(); return; } // Changes without a state to apply them to: reconnect for a full one.
+        const replay = firstSnapshot && replayedHand(stateRef.current, s);
+        if (replay) toast({ kind: 'info', title: `Hand #${replay} voided`, body: 'The server restarted. Your chips were returned and the hand is being redealt.' });
         const champion = recoveredChampion(firstSnapshot, s.tournament?.winner, user?.id);
         firstSnapshot = false;
         if (champion) {
@@ -946,7 +948,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       if (Number(evt.id) === user?.id) void refreshUser();
       if (!evt.ticket) setFxEffect('win_effect');
       // Keep the hero's own paid-place presentation if it is already showing.
-      setTourneyWin((prev: any) => (prev && prev.place > 1 ? prev : evt));
+      setTourneyWin((prev: any) => (prev && (prev.place > 1 || prev.seatStatus || prev.finish) ? prev : evt));
       sound.play('tournamentWin');
       setTimeout(() => sound.play('fireworks', { volume: .7 }), 600);
     } else if (evt.type === 'reentry_offer') {
@@ -1739,7 +1741,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
     : noteTarget && playerProfile?.user ? { id: Number(playerProfile.user.id), nick: String(playerProfile.user.nick) } : null;
   // The HUD's bubble chip uses the room's field-wide count, or this table's own field.
   const hudTournament = state?.tournament
-    ? { ...state.tournament, heroBounty: state.players.find((p) => p && p.isMe)?.bounty, playersLeft: state.tournament.playersLeft ?? state.players.filter((p) => p && !p.empty && Number(p.stack) > 0).length }
+    ? { ...state.tournament, heroStack: me?.stack, heroBounty: state.players.find((p) => p && p.isMe)?.bounty, playersLeft: state.tournament.playersLeft ?? state.players.filter((p) => p && !p.empty && Number(p.stack) > 0).length }
     : null;
 
   return (
@@ -2514,7 +2516,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         ? <CrownCelebration certificate={tourneyWin.crownCertificate} close={() => navigate('/')} atTable />
         : tourneyWin && (
         <div className="spin-overlay win">
-          <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
+          <div className="spin-title">{tourneyWin.finish || finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>
           <div className="spin-prize">{tourneyWin.nick}{finishPaid(tourneyWin) && <> wins <b>{finishPrizeText(tourneyWin, (n) => finishMoneyText(state, tourneyWin, n))}</b></>}</div>
           {(() => { const split = finishBreakdown(tourneyWin, (n) => wholeChipEvent(state, tourneyWin) ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={!wholeChipEvent(state, tourneyWin) ? undefined : state?.walletKind === 'organizer_chips' || tourneyWin.chipEconomy ? 'Cash Chips' : 'Play Money'} /> : null; })()}
@@ -2523,6 +2525,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
             return refund && <div className="spin-sub">Bubble protection refund · {refund}</div>;
           })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
+          {finishStatus(tourneyWin) && <div className="spin-sub" role="status">{finishStatus(tourneyWin)}</div>}
+          {tourneyWin.targetId && <button className="btn btn-gold" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.targetId))}>View target tournament</button>}
           {tourneyWin.tournamentId && <button className="btn btn-dark" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.tournamentId))}>View standings</button>}
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>

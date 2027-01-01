@@ -874,6 +874,25 @@ test('a room snapshot restores seats, stacks, level and finishes', () => {
   assert.deepEqual(table.finished.map((r) => r.id), ['p9']);
 });
 
+test('a restart preserves remaining decision time and does not reopen a declined rebuy', () => {
+  const { room, tables } = harness();
+  for (const id of [1, 2]) room.seat(player(id), { stack: 1000 });
+  const table = tables.get('tourney-t1');
+  const deadline = Date.now() + 12000;
+  for (const id of ['p1', 'p2']) Object.assign(table.seatOf(id).player, {
+    stack: 0, rebuyPrompted: id === 'p1', rebuyOfferUntil: deadline, rebuyDeclined: id === 'p2',
+  });
+  const snapshot = room.snapshot();
+  const restored = harness();
+  assert.equal(restored.room.restore(snapshot, snapshot.savedAt), true);
+  const resumed = restored.tables.get('tourney-t1');
+  assert.equal(resumed.nextHandAt, deadline);
+  assert.equal(resumed.seatOf('p1').player.rebuyPrompted, true);
+  assert.equal(resumed.seatOf('p1').player.rebuyOfferUntil, deadline);
+  assert.equal(resumed.seatOf('p2').player.rebuyDeclined, true);
+  assert.equal(resumed.seatOf('p2').player.rebuyPrompted, false);
+});
+
 test('a malformed or older room snapshot is ignored', () => {
   const { room } = harness();
   assert.equal(room.restore(null), false);

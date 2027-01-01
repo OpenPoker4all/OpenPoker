@@ -71,11 +71,13 @@ export function saveFinalStandings(db, room, { winners = [], isBot = () => false
   // A target-stack event ranks its field from its hands: the room does not see who qualified.
   const players = (/^target_stack:\d+$/.test(String(t.ticket || '')) && completedTargetStackResults(db, t))
     || standingsOf(room, winners);
+  const bounties = ['BOUNTY', 'MYSTERY'].includes(t.mode) && !t.chip_economy ? completedBounties(db, t) : null;
   if (!players.length) return false;
   const deal = !!(room.deal?.status === 'made' || room.goDeal?.completed
     || players.some((player) => mttDealAward(room.mttDeal, player.id) != null));
   const result = {
     players: players.map(({ id, nick, rank, finish, payout, ticket }) => ({ id, nick, rank, payout,
+      ...(bounties ? { bounty: bounties.get(id) ?? 0 } : {}),
       ...(finish ? { finish } : {}), ...(ticket ? { ticket } : {}) })),
     payouts: room.deal?.status === 'made'
       ? players.filter(p => p.payout > 0).map(p => ({ place: p.rank, amount: p.payout }))
@@ -101,7 +103,7 @@ export function finalStandings(db, t) {
   if (!row) return null;
   const saved = JSON.parse(row.result);
   const nickOf = db.prepare('SELECT nick FROM users WHERE id=?');
-  const bounties = t.mode === 'BOUNTY' && !t.chip_economy ? completedBounties(db, t) : null;
+  const bounties = ['BOUNTY', 'MYSTERY'].includes(t.mode) && !t.chip_economy ? completedBounties(db, t) : null;
   return { ...saved, players: saved.players.map((p) => ({
     ...p, nick: (isAccount(p.id) && nickOf.get(p.id)?.nick) || p.nick,
     stack: 0, table: null, isBot: !isAccount(p.id), finished: true,

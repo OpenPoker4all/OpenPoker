@@ -378,6 +378,8 @@ export const api = {
   /** One key per purchase decision: a retry or a second tab with the same key is charged once. */
   tournamentRebuy: (id: string, idempotencyKey: string) =>
     request<{ ok: boolean; stack: number; rebuysUsed: number; prizePool: number; duplicate?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/rebuy`, { method: 'POST', body: JSON.stringify({ idempotencyKey }) }),
+  declineTournamentRebuy: (id: string, offerUntil: number) =>
+    request<{ ok: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/rebuy/decline`, { method: 'POST', body: JSON.stringify({ offerUntil }) }),
   tournamentAddon: (id: string, idempotencyKey: string) =>
     request<{ ok: boolean; stack?: number; prizePool: number; duplicate?: boolean }>(`/api/tournaments/${encodeURIComponent(id)}/addon`, { method: 'POST', body: JSON.stringify({ idempotencyKey }) }),
   tournamentAddStack: (id: string, count = 1) =>

@@ -211,6 +211,9 @@ export class TournamentRoom {
           reserveStacks: Number.isInteger(p.reserveStacks) ? p.reserveStacks : 0,
           pendingChips: Number.isInteger(p.pendingChips) ? p.pendingChips : 0,
           rebuysUsed: Number.isInteger(p.rebuysUsed) ? p.rebuysUsed : 0,
+          ...(!p.stack && p.rebuyPrompted ? { rebuyPrompted: true } : {}),
+          ...(Number(p.rebuyOfferUntil) > 0 ? { rebuyOfferUntil: Number(p.rebuyOfferUntil) } : {}),
+          ...(p.rebuyDeclined ? { rebuyDeclined: true } : {}),
           addonTaken: !!p.addonTaken,
           ...(Number.isFinite(p.chessClockMs) ? { chessClockMs: p.chessClockMs } : {}),
           // Knockout awards held until the money is reached: lost on a restart if not saved.
@@ -354,6 +357,12 @@ export class TournamentRoom {
         const seated = table.seatOf(p.id)?.player;
         if (seated) {
           if (p.bounty != null) seated.bounty = p.bounty;
+          if (!stack && p.rebuyOfferUntil > 0) {
+            seated.rebuyOfferUntil = p.rebuyOfferUntil;
+            seated.rebuyPrompted = !!p.rebuyPrompted && !p.rebuyDeclined;
+            if (seated.rebuyPrompted) table.rebuyHoldUntil = Math.max(table.rebuyHoldUntil || 0, p.rebuyOfferUntil);
+          }
+          if (!stack && p.rebuyDeclined) seated.rebuyDeclined = true;
           if (p.scheduleBot === true && isBot) {
             // Scheduler-owned bots must resume active after restart. Humans and generic
             // bots retain the persisted away/sit-out choice exactly.
@@ -372,7 +381,7 @@ export class TournamentRoom {
       if (Number.isInteger(flight.handNo) && flight.handNo > 0) table.handNo = flight.handNo;
       table.handStartStack = flight.handStartStack || {};
       table.restoreKnockouts?.(flight.knockouts);
-      if (table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = 1;
+      if (table.occupiedSeats().some(s => s.player.stack === 0)) table.nextHandAt = table.rebuyHoldUntil || 1;
       tables.push(table);
     }
     this.roundDue = Array.isArray(snapshot.roundDue) ? new Set(snapshot.roundDue) : null;
@@ -418,6 +427,9 @@ export class TournamentRoom {
           reserveStacks: Number.isInteger(seat.player.reserveStacks) ? seat.player.reserveStacks : 0,
           pendingChips: Number.isInteger(seat.player.pendingChips) ? seat.player.pendingChips : 0,
           rebuysUsed: Number.isInteger(seat.player.rebuysUsed) ? seat.player.rebuysUsed : 0,
+          ...(seat.player.rebuyPrompted ? { rebuyPrompted: true } : {}),
+          ...(Number(seat.player.rebuyOfferUntil) > 0 ? { rebuyOfferUntil: Number(seat.player.rebuyOfferUntil) } : {}),
+          ...(seat.player.rebuyDeclined ? { rebuyDeclined: true } : {}),
           addonTaken: !!seat.player.addonTaken,
           ...(Number.isFinite(seat.player.chessClockMs) ? { chessClockMs: seat.player.chessClockMs } : {}),
           ...(seat.player.pendingBounty > 0 ? { pendingBounty: seat.player.pendingBounty } : {}),

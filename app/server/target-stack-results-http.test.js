@@ -30,6 +30,6 @@ test('completed target-stack API projects all six players from replayed saved ha
     assert.equal(detail.data.players.length, 6);
     assert.equal(detail.data.players.filter(player => player.finish === 'Qualified').length, 3);
     assert.deepEqual(new Set(detail.data.players.map(player => player.id)), new Set([4, 5, 6, 7, 8, 9]));
-    assert.deepEqual(detail.data.players.filter(player => player.finish !== 'Qualified').map(player => player.rank).sort(), [4, 5, 6]);
+    assert.deepEqual(detail.data.players.filter(player => player.finish !== 'Qualified').map(player => player.rank), [4, 5, 6]);
   } finally { await srv.stop(); }
 });

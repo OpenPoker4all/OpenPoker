@@ -70,7 +70,9 @@ export function Login() {
   const isGuest = Boolean(user?.is_guest);
   const guestLabel = isGuest ? 'Continue as guest' : 'Play as guest';
   const { lang, setLang, languages } = useI18n();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const requestedForm = !FRAMED && route.startsWith('/login?') ? new URLSearchParams(route.split('?')[1]).get('form') : null;
+  const directForm = requestedForm === 'login' || requestedForm === 'register' ? requestedForm : null;
+  const [mode, setMode] = useState<'login' | 'register'>(directForm ?? 'login');
   // Phones open on a splash (logo, Join, Log in); the form shows after a choice.
   const isPhone = useIsPhone();
   const playAsGuest = async () => {
@@ -88,6 +90,7 @@ export function Login() {
   const [loginId, setLoginId] = useState(() => {
     try { return localStorage.getItem('ggpoker.rememberLogin') || ''; } catch { return ''; }
   });
+  const [nickname, setNickname] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [remember, setRemember] = useState(() => {
@@ -130,24 +133,25 @@ export function Login() {
 
   const doLogin = async () => {
     if (busy) return;
-    const id = loginId.trim();
+    const id = (mode === 'register' ? nickname : loginId).trim();
     const pw = password;
     setErr('');
     if (!id || !pw) { setErr('Enter your account ID and password.'); return; }
     const names = mode === 'register' ? signupNames(id) : null;
     if (mode === 'register' && !names) { setErr('Use 3 to 20 letters (A–Z), digits or spaces. Dots, dashes and underscores work too.'); return; }
     if (names && pw.length < MIN_PASSWORD_LENGTH) { setErr('Password must be at least 6 characters'); return; }
-    saveLoginId(id);
     setBusy(true);
     try {
       const current = await ensureCurrentVersion();
       if (!current) return; // the page is being replaced
       if (!names) {
         await login(id, pw);
+        saveLoginId(id);
         sound.play('coin');
         toast({ kind: 'success', title: 'Welcome back', body: 'Good luck at the tables!' });
       } else {
         const kept = await register({ ...names, password: pw, email });
+        saveLoginId(id);
         sound.play('coin');
         toast(kept
           ? { kind: 'reward', title: 'Account created', body: 'Your chips, tickets and progress came with you.' }
@@ -173,15 +177,20 @@ export function Login() {
     setMode('login');
     cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
   };
-  const switchMode = (next: 'login' | 'register') => { setMode(next); setErr(''); };
+  const switchMode = (next: 'login' | 'register') => {
+    if (next === mode) return;
+    setMode(next);
+    setNickname('');
+    setPassword('');
+    setShowPw(false);
+    setErr('');
+  };
   const registering = mode === 'register';
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
-  const requestedForm = !FRAMED && route.startsWith('/login?') ? new URLSearchParams(route.split('?')[1]).get('form') : null;
-  const directForm = requestedForm === 'login' || requestedForm === 'register' ? requestedForm : null;
   useEffect(() => {
     if (!directForm) return;
-    setMode(directForm);
+    switchMode(directForm);
     cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
   }, [directForm]);
   const splash = isPhone && !phoneForm && !directForm;
@@ -282,7 +291,9 @@ export function Login() {
               <label htmlFor="login-id">{registering ? 'Nickname' : 'Account ID or nickname'}</label>
               <div className="login2-input">
                 <UserIcon />
-                <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} autoFocus autoComplete="username" autoCapitalize="none" placeholder={registering ? 'Pick a nickname' : 'Your OpenPlayers.Live ID'} aria-describedby={registering ? 'signup-name-rule' : undefined} required />
+                <input key={mode} id="login-id" value={registering ? nickname : loginId}
+                  onChange={(e) => (registering ? setNickname : setLoginId)(e.target.value)}
+                  autoFocus autoComplete={registering ? 'nickname' : 'username'} autoCapitalize="none" placeholder={registering ? 'Pick a nickname' : 'Your OpenPlayers.Live ID'} aria-describedby={registering ? 'signup-name-rule' : undefined} required />
               </div>
               {registering && <p className="login2-rule" id="signup-name-rule">Shown at the tables. You also log in with it.</p>}
             </div>
@@ -292,6 +303,7 @@ export function Login() {
               <div className="login2-input">
                 <LockIcon />
                 <input
+                  key={mode}
                   id="login-password"
                   aria-label="Password"
                   type={showPw ? 'text' : 'password'}

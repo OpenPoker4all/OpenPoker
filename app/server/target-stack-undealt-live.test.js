@@ -84,6 +84,16 @@ async function lateEntrantOutlastsTheField(srv, db, id) {
     const withChips = inHand.filter((p) => p.stack > 0);
     if (withChips.length !== 1 || withChips[0].stack < TARGET) return null;
     await until(() => db.prepare('SELECT status FROM tournaments WHERE id=?').get(id).status === 'completed', CLOSE_WAIT_MS, 'the satellite to close');
+    const qualifier = dealt.find(player => player.id === withChips[0].id);
+    const socket = srv.socket(qualifier.auth.token);
+    try {
+      await socket.opened;
+      socket.send({ type: 'join_table', tableId: open.id, rejoin: true });
+      const { finish } = await socket.next(m => m.type === 'tournament_finish', 3000);
+      assert.equal(finish.id, qualifier.id);
+      assert.equal(finish.finish, 'Qualified');
+      assert.equal(finish.ticket, 'Satellite ticket');
+    } finally { await socket.close(); }
     return { id, route, dealt, late };
   } finally {
     await Promise.all(shovers.map((s) => s.close()));

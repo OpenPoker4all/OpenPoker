@@ -27,12 +27,13 @@ try {
   await web.listen();
   const url = web.resolvedUrls.local[0], mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || (existsSync(mac) ? mac : execFileSync('which', ['google-chrome'], { encoding: 'utf8' }).trim()), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const open = async (route, token, width = 1280) => {
+  const open = async (route, token, width = 1280, remembered = '') => {
     page = await (await browser.createBrowserContext()).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     // Before the page script is set: changing to a phone loads the empty page again, where storage is refused.
     await page.setViewport({ width, height: 900, ...(width < 768 ? { isMobile: true, hasTouch: true } : {}) });
     await page.evaluateOnNewDocument((token) => { if (token) localStorage.setItem('ggpoker.token', token); sessionStorage.setItem('ggpoker.entered', '1'); localStorage.setItem('ggpoker.welcomeSeen', '1'); }, token);
+    if (remembered) await page.evaluateOnNewDocument((id) => localStorage.setItem('ggpoker.rememberLogin', id), remembered);
     await page.goto(url + '#' + route);
     await page.waitForSelector('.ls', { hidden: true }); // The loading screen takes no typing behind it.
   };
@@ -51,6 +52,33 @@ try {
     await page.type(selector, value);
     assert.equal(await page.$eval(selector, (input) => input.value), value);
   };
+  const credentials = () => page.$$eval('#login-id,#login-password', fields => fields.map(field => field.value));
+  for (const [width, route] of [[390, '/login'], [1280, '/login?form=register']]) {
+    await open(route, null, width, 'ReturningPlayer');
+    if (width === 390) await press('Create account');
+    await page.waitForSelector('#signup-name-rule');
+    assert.deepEqual(await credentials(), ['', ''], 'signup starts blank with a remembered login');
+    await press('Log in');
+    assert.deepEqual(await credentials(), ['ReturningPlayer', '']);
+    await page.type('#login-password', OLD);
+    await press('Create account');
+    assert.deepEqual(await credentials(), ['', ''], 'no sign-in details carry over to signup');
+    await page.type('#login-id', 'NewPlayer');
+    await press('Create account');
+    assert.deepEqual(await credentials(), ['NewPlayer', ''], 'reselecting the active tab keeps typed text');
+    if (width === 390) {
+      await fill('#login-id', 'forgetful'); // Already registered in this sandbox.
+      await page.type('#login-password', OLD);
+      const rejected = page.waitForResponse(r => r.url().endsWith('/api/auth/register'));
+      await press('Create account & play→');
+      assert.equal((await rejected).ok(), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem('ggpoker.rememberLogin')), 'ReturningPlayer');
+    }
+    await press('Log in');
+    assert.deepEqual(await credentials(), ['ReturningPlayer', '']);
+    await page.browserContext().close();
+  }
+
   const shot = async (name) => {
     for (const width of [320, 390, 1280]) {
       await page.setViewport({ width, height: 900 });
