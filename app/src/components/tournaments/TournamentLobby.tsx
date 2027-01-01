@@ -1,4 +1,4 @@
-import { levelText } from '../../lib/tournamentInfoBox';
+import { levelText, lobbyBreak } from '../../lib/tournamentInfoBox';
 import { lobbyChange } from '../../lib/tournamentRecovery';
 import { bountyFund, listedPrizePool } from '../../lib/tournamentPrizes';
 import { fieldLabel } from '../../lib/fieldCount';
@@ -99,8 +99,14 @@ function clockChips(value: number) {
 
 function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
-  const breakAt = d?.breaks?.onBreak ? d.breaks.breakEndsAt : d?.breaks?.nextBreakAt;
-  const late = Boolean(d?.lateReg.open && d.lateReg.endsAt && !clock?.pausedAt && !d.breaks?.onBreak);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!clock) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [!!clock]);
+  const rest = lobbyBreak(d?.breaks, t.break_len_min ?? 5, now);
+  const late = Boolean(d?.lateReg.open && d.lateReg.endsAt && !clock?.pausedAt && !rest?.active);
   if (t.status==='completed') return <div className="tl-finished-award" role="group" aria-label="Tournament finished">
     <span className="tl-finished-stars" aria-hidden="true">✦ ★ ✦</span><img src="/assets/ui/emblems/emblem-trophy.webp" alt=""/><strong>FINISHED</strong>
     {d?.champion ? <b className="tl-champion" translate="no">{d.champion.nick}</b> : <small>Final results</small>}
@@ -113,11 +119,11 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
         <small>{d?.lateReg.open ? 'Late Reg.' : 'Level'}</small>
         <b>{clock.level}</b>
         <span>{clockChips(clock.sb)}/<wbr />{clockChips(clock.bb)}</span>
-        {breakAt && !clock.pausedAt && <em>{d?.breaks?.onBreak ? 'Break ends' : 'Break in'} <Countdown to={new Date(breakAt).toISOString()} /></em>}
+        {rest && !clock.pausedAt && <em>{rest.active ? 'Break ends' : 'Break in'} {formatRemaining(rest.at - now)}</em>}
         {clock.ante > 0 && <small>BB ante {clockChips(clock.ante)}</small>}
-        {clock.pausedAt || (!d?.breaks?.onBreak && clock.handsToNextLevel)
-          ? <em>{!clock.pausedAt && 'Next '}{levelText({ ...clock, nextBlindAt: clock.levelEndsAt }, Date.now())}</em>
-          : !d?.breaks?.onBreak && clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
+        {(clock.pausedAt || !rest?.active) && (clock.levelEndsAt || clock.handsToNextLevel) && (
+          <em>{!clock.pausedAt && 'Next '}{levelText({ ...clock, nextBlindAt: clock.levelEndsAt }, now)}</em>
+        )}
       </div>
     );
   }

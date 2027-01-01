@@ -78,3 +78,15 @@ export function infoBoxRows(t: InfoBoxTournament, now: number, walletKind: strin
     playersLeft: t.playersLeft != null ? t.playersLeft.toLocaleString(appLocale()) : '—',
   };
 }
+
+// A break may start or end between lobby polls. Only project the window the server announced.
+export function lobbyBreak(
+  schedule: { onBreak: boolean; breakEndsAt: number | null; nextBreakAt: number | null } | undefined,
+  minutes: number, now: number,
+) {
+  if (!schedule) return null;
+  const start = schedule.nextBreakAt;
+  if (!schedule.onBreak && start && start > now) return { active: false, at: start };
+  const end = schedule.onBreak ? schedule.breakEndsAt : start && start + minutes * MINUTE;
+  return end && end > now ? { active: true, at: end } : null;
+}
