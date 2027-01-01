@@ -208,7 +208,8 @@ function init() {
   CREATE TABLE IF NOT EXISTS cancelled_flights (
     table_id TEXT PRIMARY KEY,
     tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-    run_id TEXT NOT NULL
+    run_id TEXT NOT NULL,
+    former_seats TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS tourney_state (
     tournament_id TEXT PRIMARY KEY,

@@ -20,11 +20,14 @@ test('cancellation closes live play and survives a new socket joining the retire
       token = account.data.token;
       assert.equal((await srv.post(route + '/register', { token })).status, 200);
     }
+    // Convert the already entered field to invite-only before seating.
+    const db = openFixtureDb(srv.dataDir);
+    db.prepare('UPDATE tournaments SET private=1 WHERE id=?').run(id);
     const paid = await srv.balance(token);
     srv.makeDue(id);
     const { data: { tableId } } = await srv.post(route + '/play', { token });
-    async function join() {
-      const socket = srv.socket(token);
+    async function join(session = token) {
+      const socket = srv.socket(session);
       sockets.push(socket);
       await socket.opened;
       socket.send({ type: 'join_table', tableId, rejoin: true });
@@ -39,7 +42,8 @@ test('cancellation closes live play and survives a new socket joining the retire
       const notice = await socket.next(m => m.type === 'tournament_cancelled', 2000);
       assert.equal(notice.tableId, tableId);
     }
-    const db = openFixtureDb(srv.dataDir);
+    const outsider = await join(admin);
+    assert.equal((await outsider.next(m => ['error', 'tournament_cancelled'].includes(m.type))).type, 'error');
     try {
       db.prepare("UPDATE tournaments SET status='registering', enabled=1 WHERE id=?").run(id);
     } finally { db.close(); }
