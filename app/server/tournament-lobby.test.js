@@ -44,6 +44,12 @@ test('late registration closes late_reg minutes after the start, during the matc
   assert.equal(lateRegistration(base, START + 91 * 60000).open, false);
 });
 
+test('a locked final-table deal closes the lobby entry action immediately', () => {
+  const room = { dealLocksPool: () => true, alivePlayers: () => [], flightState: () => [] };
+  const lobby = tournamentLobby({ t: { ...base, status: 'running' }, room, now: START + 10 * 60000 });
+  assert.equal(lobby.lateReg.open, false);
+});
+
 test('a registering event lists its registrants at the starting stack', () => {
   const lobby = tournamentLobby({
     t: base, room: null, now: START - 60000,
@@ -188,4 +194,13 @@ test("the lobby states an event's minimum field, an organizer satellite's includ
   assert.equal(tournamentLobby({ t: base, room: null, now: START - 60000 }).minPlayers, 2);
   const sat = { ...base, mode: 'SATELLITE', owner_id: 7, buyin: 100, target_buyin: 1100 };
   assert.equal(tournamentLobby({ t: sat, room: null, now: START - 60000 }).minPlayers, 11);
+});
+
+test('the legacy table vote closes entry for its entire lifetime', () => {
+  for (const status of ['voting', 'settling', 'made']) {
+    const room = { ...fakeRoom(), deal: { status } };
+    const lobby = tournamentLobby({ t: { ...base, status: 'running' }, room, now: START + 10 * 60000 });
+    assert.equal(lobby.lateReg.open, false, status);
+  }
+  assert.equal(lateRegistration(base, START + 90 * 60000).open, false);
 });

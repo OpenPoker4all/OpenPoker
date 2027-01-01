@@ -29,6 +29,13 @@ export function ensureFinalStandings(db) {
 
 const isAccount = (id) => typeof id === 'number' && id > 0;
 
+// A table vote pays the split immediately. Only the title reserve is paid
+// at the final hand. Combine them for display, never for a wallet write.
+export function finishAmount(room, id, amount) {
+  const share = room.deal?.status === 'made' ? room.deal.shares.find(s => s.id === id)?.amount : 0;
+  return Math.max(0, Number(amount) || 0) + (share || 0);
+}
+
 /**
  * Everyone's result as the closing room holds it: the winners first, then each knockout by place.
  * `winners` are those the event ended with: one champion, or every seat or Day 2 qualifier,
@@ -48,11 +55,11 @@ export function standingsOf(room, winners = []) {
   for (const winner of winners) {
     const ticket = winner.ticket ?? (champion ? ticketAt(1) : undefined);
     add(winner, { rank: champion ? 1 : null, ...(champion ? {} : { finish: 'Qualified' }),
-      payout: Math.max(0, Number(winner.prize) || 0), ...(ticket ? { ticket } : {}) });
+      payout: finishAmount(room, winner.id, winner.prize), ...(ticket ? { ticket } : {}) });
   }
   for (const finish of [...(room.finished || [])].sort((a, b) => a.place - b.place)) {
     const ticket = ticketAt(finish.place);
-    add(finish, { rank: finish.place, payout: Math.max(0, Number(finish.payout) || 0), ...(ticket ? { ticket } : {}) });
+    add(finish, { rank: finish.place, payout: finishAmount(room, finish.id, finish.payout), ...(ticket ? { ticket } : {}) });
   }
   return rows;
 }
@@ -70,7 +77,10 @@ export function saveFinalStandings(db, room, { winners = [], isBot = () => false
   const result = {
     players: players.map(({ id, nick, rank, finish, payout, ticket }) => ({ id, nick, rank, payout,
       ...(finish ? { finish } : {}), ...(ticket ? { ticket } : {}) })),
-    payouts: room.payouts(), deal, blinds: roomBlinds(room, t),
+    payouts: room.deal?.status === 'made'
+      ? players.filter(p => p.payout > 0).map(p => ({ place: p.rank, amount: p.payout }))
+      : room.payouts(),
+    deal, blinds: roomBlinds(room, t),
   };
   db.prepare(`INSERT INTO tournament_final_standings (tournament_id,run_id,result,bots_only,finished_at) VALUES (?,?,?,?,?)
     ON CONFLICT(tournament_id,run_id) DO UPDATE SET result=excluded.result, bots_only=excluded.bots_only`)

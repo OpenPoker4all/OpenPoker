@@ -198,3 +198,25 @@ test('live: a finished event names its champion and field after a restart and af
     assert.equal(listed.prizePool, 900, 'the list and the lobby quote the same pool');
   } finally { await srv.stop(); }
 });
+
+test('table deal shares and title reserve appear once in the saved standings for this run', () => {
+  const db = fixture();
+  try {
+    complete(db);
+    const r = room({}, {
+      deal: { status: 'made', shares: [{id:1, amount:477}, {id:2, amount:473}], reserve:50 },
+      finished: [{id:2, nick:'Bo', place:2, payout:0}],
+      payouts: () => [{place:1, amount:50}],
+    });
+    const winners = [{id:1, nick:'Ana', place:1, prize:50}];
+    for (let attempt=0; attempt<2; attempt++) {
+      saveFinalStandings(db, r, { winners });
+      const result = finalStandings(db, event(db));
+      assert.deepEqual(result.players.map(p => p.payout), [527,473]);
+      assert.deepEqual(result.payouts, [{place:1,amount:527},{place:2,amount:473}]);
+    }
+    assert.equal(winners[0].prize, 50, 'presentation must not increase the actual title credit');
+    db.exec("UPDATE tournaments SET run_id='next' WHERE id='cup'");
+    assert.equal(finalStandings(db, event(db)), null);
+  } finally { db.close(); }
+});
