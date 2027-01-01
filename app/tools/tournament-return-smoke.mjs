@@ -1,0 +1,70 @@
+// Run after npm run build with CHROME_PATH set. Uses disposable play-money accounts only.
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { startServer } from '../server/test-helpers.js';
+
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, pipe: true });
+try {
+  await Promise.all(['cancel', 'underfilled', 'live'].map(check));
+} finally {
+  await browser.close();
+}
+
+async function check(mode) {
+  const srv = await startServer({ env: { GGPOKER_TOURNEY_SCHEDULER_MS: '150' } });
+  try {
+    const admin = await srv.login('admin', 'admin123');
+    const id = 'return-' + mode;
+    const url = '/api/admin/tournaments';
+    const made = await srv.post(url, { token: admin, body: {
+      id, name: 'Return Cup', buyin: 1000, fee: 100, starting_stack: 1000,
+      start_at: new Date(Date.now() + 3600000).toISOString(),
+    } });
+    assert.equal(made.status, 200);
+    const route = '/api/tournaments/' + id;
+    const tokens = [];
+    for (const login of ['returnAlice', 'returnBob']) {
+      const account = await srv.post('/api/auth/register', { body: { login, nick: login, password: 'fixture-only-123' } });
+      const { token } = account.data;
+      assert.equal((await srv.post(route + '/register', { token })).status, 200);
+      tokens.push(token);
+      if (mode === 'underfilled') break;
+    }
+    let link = srv.base + '/#/tournaments?id=' + id;
+    if (mode === 'live') {
+      srv.makeDue(id);
+      const play = await srv.post(route + '/play', { token: tokens[0] });
+      link = srv.base + '/#/table/' + play.data.tableId + '?resume=1';
+    }
+    const pages = await Promise.all([390, 1440].map(async (width, index) => {
+      const page = await (await browser.createBrowserContext()).newPage();
+      await page.setViewport({ width, height: width === 390 ? 844 : 960, isMobile: width === 390, hasTouch: width === 390 });
+      await page.evaluateOnNewDocument(token => {
+        localStorage.setItem('ggpoker.token', token);
+        localStorage.setItem('ggpoker.welcomeSeen', '1');
+        sessionStorage.setItem('ggpoker.entered', '1');
+      }, tokens[index] ?? tokens[0]);
+      await page.goto(link);
+      await page.waitForFunction(live => live ? document.body.innerText.includes('returnAlice') :
+        document.body.innerText.includes('Unregister') && document.body.innerText.includes('5,989.00'), {}, mode === 'live');
+      return page;
+    }));
+    if (mode === 'underfilled') srv.makeDue(id);
+    else assert.equal((await srv.post(url + '/' + id + '/cancel', { token: admin, body: {} })).status, 200);
+    await Promise.all(pages.map(async page => {
+      const lobby = () => page.waitForFunction(rescheduled => {
+        const text = document.body.innerText;
+        return location.hash.startsWith('#/tournaments') && text.includes('6,000.00') &&
+          !text.includes('Unregister') && !text.split('\n').includes('Fold') &&
+          (rescheduled ? text.includes('Register · 11.00') : !text.includes('Return Cup'));
+      }, {}, mode === 'underfilled');
+      await lobby();
+      if (mode === 'live') {
+        await page.goto(link);
+        await lobby();
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }));
+    console.log(mode, 'passed at 390 and 1440');
+  } finally { await srv.stop(); }
+}

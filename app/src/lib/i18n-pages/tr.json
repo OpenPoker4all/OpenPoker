@@ -208,5 +208,8 @@
 "Check your seat after reconnecting.": "Yeniden bağlandıktan sonra koltuğunu kontrol et.",
 "Forfeit & leave": "Vazgeç ve ayrıl",
 "I have saved it": "Kaydettim",
-"Last result": "Son sonuç"
+"Last result": "Son sonuç",
+"Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.": "Misafir olarak ilerlemen yalnızca bu cihazda saklanır. Fişlerini, görevlerini ve el geçmişini tüm cihazlarda korumak için ücretsiz hesap oluştur.",
+"Leave guest mode": "Misafir modundan çık",
+"Leave guest mode? Your guest chips, tickets and progress will be lost.": "Misafir modundan çıkılsın mı? Misafir fişlerini, biletlerini ve ilerlemeni kaybedeceksin."
 }

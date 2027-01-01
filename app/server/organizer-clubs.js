@@ -34,7 +34,7 @@ function text(value, name, max, { optional = false } = {}) {
 }
 
 /** While `paidEntry` is off every Club is free to join. The fee its owner saved is kept for when it is on again. */
-export function createOrganizerClubs({ db, paidEntry = true, now = Date.now }) {
+export function createOrganizerClubs({ db, paidEntry = true, permitsVerifiedEntry = () => false, now = Date.now }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS organizer_club_profiles (
       owner_id INTEGER PRIMARY KEY REFERENCES users(id), name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
@@ -151,7 +151,7 @@ export function createOrganizerClubs({ db, paidEntry = true, now = Date.now }) {
     const casinoUrl = slug ? `https://${slug}.${tenants.baseDomain}` : '';
     const previewPath = slug ? `/c/${slug}` : '';
     const badge = ensureOrganizerBadge(db, ownerId, clubName);
-    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: chargedFee(profile), paidEntryEnabled: paidEntry, freeWeekOffered: freeWeeks.offered(ownerId) && chargedFee(profile) > 0, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
+    return { ownerId, membershipActive: true, nick: user.nick, avatar: user.avatar || '', country: user.country || '', name: clubName, slug, casinoUrl, previewPath, description: profile?.description || '', entryFeeCents: chargedFee(profile), paidEntryEnabled: paidEntry, ...(!paidEntry && permitsVerifiedEntry(ownerId) ? { optionalVerificationEnabled: true } : {}), freeWeekOffered: freeWeeks.offered(ownerId) && chargedFee(profile) > 0, chipUnit: chipSettings?.chip_unit || 'PTS', chipUnitNote: chipSettings?.chip_unit_note || '', badge, memberCount, hands30d, tournamentEntrants30d: tourneys.entrants, maxTournamentEntrants: tourneys.maximum, cashChipRake30d: rake30d, score, reputation, pluginsUsed, breakdown };
   };
   function directory({ limit = 20, offset = 0, search = '', rank = true } = {}) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) fail('Invalid pagination.');

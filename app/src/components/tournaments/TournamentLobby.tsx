@@ -1,3 +1,4 @@
+import { lobbyChange } from '../../lib/tournamentRecovery';
 import { bountyFund, listedPrizePool } from '../../lib/tournamentPrizes';
 import { fieldLabel } from '../../lib/fieldCount';
 import { FlightClock } from './FlightClock';
@@ -41,6 +42,7 @@ type Props = {
   onOpen: (t: any) => void;
   onPropBet: () => void;
   onError: (message: string) => void;
+  onReconcile: (missing: boolean) => void;
 };
 
 function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs: [K, string][]; value: K; onChange: (k: K) => void; label: string }) {
@@ -234,6 +236,10 @@ export function TournamentLobby(props: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const errorRef = useRef(onError);
   errorRef.current = onError;
+  const reconcile = useRef(props.onReconcile);
+  reconcile.current = props.onReconcile;
+  const previous = useRef(t);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -251,9 +257,20 @@ export function TournamentLobby(props: Props) {
           // The server's order stands: a satellite's qualifiers have no rank and still come first.
           const players=[...new Map(pages.flatMap(p=>p.players).map(p=>[p.id,p])).values()];
           settled=true;
+          const current = pages[0].tournament;
+          if (previous.current.id === current.id && lobbyChange(previous.current, current)) reconcile.current(false);
+          previous.current = current;
           setD({...pages[0],players});
         })
-        .catch((e) => { settled=true;if (!cancelled && request===latest) errorRef.current(e.message || 'Could not load the tournament'); })
+        .catch((e) => {
+          settled=true;
+          if (!cancelled && request===latest) {
+            // A cancelled/deleted event can disappear between list and detail polls.
+            // Do not keep rendering the last successful snapshot as if it were live.
+            if (e?.status === 404) { reconcile.current(true); return; }
+            errorRef.current(e.message || 'Could not load the tournament');
+          }
+        })
         .finally(()=>{if(!cancelled && request===latest && settled)setLoadingPlayers(false);});
     };
     setD((previous) => retainedDetail(previous, t));

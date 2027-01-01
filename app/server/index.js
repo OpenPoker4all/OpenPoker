@@ -1166,6 +1166,10 @@ const handleAdminSettingsRoute = createAdminSettingsRoute({
 const handleAdminTransactionsRoute = createAdminTransactionsRoute({ db, json, requireAdmin, onExport: (actor) => readLog.exported(actor, 'transactions') });
 const handleAdminUsersListRoute = createAdminUsersListRoute({ db, json, requireAdmin, publicUser });
 const paidEntryEnabled = paidClubEntrySwitch();
+// This opt-in never enables mandatory fees, subscription passes or other Clubs.
+const verifiedClubOwner = process.env.GGPOKER_VERIFIED_CLUB_OWNER_ID;
+const permitsVerifiedEntry = ownerId => paidEntryEnabled ||
+  (String(ownerId) === verifiedClubOwner && Number.isSafeInteger(ownerId) && ownerId > 0);
 // A product whose service is switched off here is neither listed nor added.
 const diamondsEnabled = process.env.GGPOKER_ORGANIZER_CHIPS === 'enforce' && diamondSwitch();
 const hiddenProducts = [...(paidEntryEnabled ? [] : ['club-entry']), ...(diamondsEnabled ? [] : [DIAMOND_PLUGIN_ID])];
@@ -1213,7 +1217,7 @@ function payFundedBounty(t, userId, amount, source) {
 }
 
 const organizerChips = createOrganizerChips({ db });
-const organizerClubs = createOrganizerClubs({ db, paidEntry: paidEntryEnabled });
+const organizerClubs = createOrganizerClubs({ db, paidEntry: paidEntryEnabled, permitsVerifiedEntry });
 const clubEventResults = createClubEventResults(db);
 // Paid Club entry needs a profile the owner saved: the offer and the checkout ask the same question.
 const clubProfileSaved = (ownerId) => !!db.prepare('SELECT 1 FROM organizer_club_profiles WHERE owner_id=?').get(ownerId);
@@ -3162,10 +3166,12 @@ function makeTournamentRoom(t) {
         // A failed settlement is retried. Never add a wallet prize to the tournament stack
         // or publish a win until both the award and tournament completion have succeeded.
         if (table) {
-          table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
+          const award = { nick, id: playerId, prize, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t),
+            ...ggFinishBounty(table, playerId) };
+          table.tournament.winner = { ...award, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
-          if (!crownEdition) table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...ggFinishBounty(table, playerId) });
+          if (!crownEdition) table.emit({ type: 'tourney_win', ...award, tableName: table.cfg.name });
         }
         if (table && crownEdition) {
           const certificate = crownCertificates(db,playerId,crownEdition)[0];
@@ -3942,7 +3948,7 @@ const server = http.createServer(async (req, res) => {
         const membershipLink = process.env.DANGG_FREE_CLUB_USDT_LINK || '';
         const publisherApproved = !!db.prepare("SELECT 1 FROM marketplace_publishers WHERE id=? AND status='approved'").get(process.env.DANGG_CLUB_ENTRY_PUBLISHER_ID || '');
         const eligible = viewerUser && !viewerUser.banned && !publicUser(viewerUser).is_guest && viewer !== club.ownerId && !['approved','rejected'].includes(club.membershipStatus);
-        club.verifiedMembershipAvailable = paidEntryEnabled && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100);
+        club.verifiedMembershipAvailable = permitsVerifiedEntry(club.ownerId) && !!eligible && publisherApproved && club.entryFeeCents === 0 && clubProfileSaved(club.ownerId) && await clubProvider.linkSupports(membershipLink,100);
         club.paidEntryAvailable = !!eligible && publisherApproved && club.entryFeeCents > 0 && clubProfileSaved(club.ownerId)
           && !!await paidClubEntry(club.entryFeeCents, club.ownerId);
         if (viewer && organizerClubs.canEnter(club.ownerId,viewer)) club.tables = db.prepare('SELECT id,name,game,seats FROM tables WHERE private=1 AND play_money=0 AND enabled=1 AND owner_id=?').all(club.ownerId);
@@ -3973,7 +3979,8 @@ const server = http.createServer(async (req, res) => {
       if (match?.[2] === 'free-week') return json(res,200,organizerClubs.startFreeWeek({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'leave') return json(res,200,organizerClubs.leave({organizerId:Number(match[1]),userId:actor.id}));
       if (match?.[2] === 'entry') {
-        if (!paidEntryEnabled) refusePaidClubEntry();
+        if (!paidEntryEnabled && (!permitsVerifiedEntry(Number(match[1])) ||
+          body.membership !== 'verified' || body.tierId !== undefined)) refusePaidClubEntry();
         if (clubVerificationLimiter.isBlocked(actor.id)) return json(res,429,{error:'Try again shortly.'});
         clubVerificationLimiter.record(actor.id);
         const organizerId = Number(match[1]), club = organizerClubs.profile(organizerId,actor.id);
@@ -5308,6 +5315,14 @@ const server = http.createServer(async (req, res) => {
         credit: (r, reference) => addTransactionEx(r.id, 'tourney_cancel_refund', r.totalRefund, `Cancelled: ${t.name}`, cur,
           { tournamentId: id, reference, onDuplicate: 'skip' }),
         finish: () => {
+          for (const flight of room?.flights ?? []) {
+            // Private registrations disappear on refund. Retain only the seat ids
+            // needed to return a generic cancellation notice for this flight.
+            const table = LIVE_TABLES.get(flight.id)?.table;
+            const seats = t.private && table ? table.occupiedSeats().map(s => s.player.id) : [];
+            db.prepare('INSERT OR REPLACE INTO cancelled_flights(table_id,tournament_id,run_id,former_seats) VALUES(?,?,?,?)')
+              .run(flight.id, id, t.run_id, JSON.stringify(seats));
+          }
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
@@ -5317,6 +5332,12 @@ const server = http.createServer(async (req, res) => {
         },
       });
       // Only now is the room let go: until the cancellation is written, a retry still finds it.
+      for (const flight of room?.flights ?? []) {
+        const notice = JSON.stringify({ type: 'tournament_cancelled', tableId: flight.id });
+        for (const client of LIVE_TABLES.get(flight.id)?.clients ?? []) {
+          if (client.readyState === 1) client.send(notice);
+        }
+      }
       if (room) disposeTournamentRoom(id, { force: true });
       return json(res, 200, { ok: true, refunded: refunds.length + ownRefunds, refunds, ...(dealAwards.length ? { dealAwards } : {}) });
     }
@@ -7331,6 +7352,13 @@ wss.on('connection', (ws, req) => {
           for (const [id, room] of TOURNAMENT_ROOMS) {
             const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
             if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        if (typeof msg.tableId === 'string' && msg.tableId.startsWith('tourney-')) {
+          const cancelled = db.prepare(`SELECT t.id, f.former_seats FROM cancelled_flights f JOIN tournaments t
+            ON t.id=f.tournament_id AND t.run_id=f.run_id WHERE f.table_id=? AND t.status='completed'`).get(msg.tableId);
+          if (cancelled && (canViewTournament(cancelled.id, ws.userId) || (ws.userId && JSON.parse(cancelled.former_seats).includes(ws.userId)))) {
+            return ws.send(JSON.stringify({ type: 'tournament_cancelled', tableId: msg.tableId }));
           }
         }
         return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));

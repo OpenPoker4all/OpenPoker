@@ -1,3 +1,4 @@
+import { recoveredChampion } from '../lib/tournamentRecovery';
 import { CrownCelebration } from '../components/CrownCelebration';
 import { SpinWheel } from '../components/SpinWheel';
 import { SPIN_TURN_MS } from '../lib/spinWheel';
@@ -564,6 +565,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
     const ws = new WebSocket(`${proto}://${location.host}/ws`, token ? ['dangg.v1', `auth.${token}`] : ['dangg.v1']);
     wsRef.current = ws;
     const readState = createStateReader();
+    let firstSnapshot = true;
     let opened = false;
     ws.addEventListener('open', () => { opened = true; firstTries.current = 0; });
     ws.onopen = () => {
@@ -595,9 +597,29 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       if (wsRef.current !== ws) return;
       let msg: any;
       try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'tournament_cancelled' && msg.tableId === tableId) {
+        leftTable.current = true;
+        everJoined.current = false;
+        clearSeatedHere(tableId);
+        setOpeningTable(null);
+        setStateIsCurrent(false);
+        setState(null);
+        ws.close();
+        void refreshUser();
+        toast({ kind: 'info', title: 'Tournament cancelled', body: 'Check your transaction history for any refunds.' });
+        if (parkedRef.current) onMove();
+        else navigate('/tournaments');
+        return;
+      }
       if (msg.type === 'state' || msg.type === 'state_patch') {
         const s = readState(msg) as TableState | null;
         if (!s) { ws.close(); return; } // Changes without a state to apply them to: reconnect for a full one.
+        const champion = recoveredChampion(firstSnapshot, s.tournament?.winner, user?.id);
+        firstSnapshot = false;
+        if (champion) {
+          setTourneyWin((previous: any) => previous ?? { ...champion, tableName: s.name });
+          void refreshUser();
+        }
         tableEpoch.current = s.tableEpoch || null;
         lastSeq.current = s.tableVersion || 0;
         const collected = collectedWagers(stateRef.current, s);

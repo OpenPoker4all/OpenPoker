@@ -83,6 +83,7 @@ async function autoplay(srv, id, player, sockets, { passive = () => false, finis
     const evt = message.type === 'event' ? message.event : null;
     if (finishes && evt && ['tourney_payout', 'tourney_win'].includes(evt.type)) finishes.set(`${evt.type}:${evt.id ?? evt.winnerId ?? evt.userId}`, evt);
     if (message.type !== 'state' || !state?.players) return;
+    if (state.tournament?.winner) socket.winnerSnapshot = state.tournament.winner;
     const me = state.players.find((s) => s.isMe); const key = `${state.id}:${state.handNo}:${state.turnNo}`;
     if (!me || state.actor !== me.id || acted.has(key)) return;
     acted.add(key);
@@ -203,7 +204,9 @@ async function runType(tag, body, { reload } = {}) {
     // so there is nothing to wait for there.
     const told = (userId) => [...finishes.values()].some((e) => String(e.id ?? e.winnerId ?? e.userId) === String(userId));
     if (!reload) await waitUntil(() => [...bountyWon].every(([userId, won]) => !(won > 0) || told(userId)), FINISH_MESSAGE_WAIT_MS);
-    return { srv, id, t, l, bought, players, bountyWon, finishes: [...finishes.values()], hands: handsOf(srv, id) };
+    const snapshot = () => sockets.find(socket => socket.winnerSnapshot)?.winnerSnapshot;
+    if (body.type === 'pko' && !reload) await waitUntil(snapshot, FINISH_MESSAGE_WAIT_MS);
+    return { srv, id, t, l, bought, players, bountyWon, winnerSnapshot: snapshot(), finishes: [...finishes.values()], hands: handsOf(srv, id) };
   } finally {
     for (const s of sockets) await s.close().catch(() => {});
     // The caller asserts on the ledger first; the world is torn down here.
@@ -287,6 +290,8 @@ test('PKO pays every bounty and the prize pool', { timeout: 200_000 }, async () 
 
 test('a PKO freezeout tells every player who won bounties their bounty prize as they finish', { timeout: 200_000 }, async () => {
   const r = await runType('pf', { type: 'pko', bounty: 400, reentry_max: 0 });
+  assert.ok(r.winnerSnapshot);
+  assert.equal(r.winnerSnapshot.bountyWon, r.bountyWon.get(r.winnerSnapshot.id), 'the reconnect snapshot includes the champion bounty');
   assertReconciled(r, 'pko freezeout'); assertPrizeRecipients(r, 'pko freezeout'); assertBountyRecipients(r, 'pko freezeout', { everyKnockout: true });
   const winners = [...r.bountyWon].filter(([, won]) => won > 0);
   assert.ok(winners.length > 0, 'pko freezeout: some player won bounties');

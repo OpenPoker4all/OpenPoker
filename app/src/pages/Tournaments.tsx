@@ -85,6 +85,13 @@ export function Tournaments() {
     } catch (e: any) { if (request === revision.current) toast({ kind: 'error', title: 'Tournaments', body: e.message }); }
   };
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
+  // Reconcile registrations, refunded balances, and satellite target membership after
+  // a background/offline period; the list is the source of truth for all three.
+  useEffect(() => {
+    const onOnline = () => { void load(); void refreshUser(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [user?.id]);
   // Keep a linked invitation for whoever is signed in when it is shown, including after signing in from it.
   useEffect(() => {
     const linked = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -104,7 +111,17 @@ export function Tournaments() {
       api.tournament(id).then(open).catch(() => api.invitationTerms(id, invite).then((terms) => { if (live) setOffer(terms); }).catch(e => { if (live) toast({ kind: 'error', title: 'Invitation', body: e.message }); }));
       return () => { live = false; };
     }
-    api.tournament(id).then(open).catch((e) => { if (live) toast({ kind: 'error', title: 'Tournament', body: e.message }); });
+    api.tournament(id).then(open).catch((e) => {
+      if (!live) return;
+      if (e?.status === 404) {
+        setDetail(null);
+        unlinkTournament(id);
+        void refreshUser();
+        toast({ kind: 'info', title: 'Tournament no longer available' });
+        return;
+      }
+      toast({ kind: 'error', title: 'Tournament', body: e.message });
+    });
     return () => { live = false; };
   }, [route]);
 
@@ -239,6 +256,15 @@ export function Tournaments() {
       toast({ kind: 'info', title: 'Unregistered', body: playName(t.name) });
       await load(); await refreshUser();
     } catch (e: any) {
+      // Another tab/admin may already have removed the entry. Reconcile instead of
+      // leaving a stale registered row (and stale wallet) visible.
+      if (e?.status === 404) {
+        recordRegistration(t.id, false);
+        await load();
+        await refreshUser();
+        toast({ kind: 'info', title: 'Registration updated', body: playName(t.name) });
+        return;
+      }
       toast({ kind: 'error', title: 'Failed', body: e.message });
     } finally { setBusy(null); }
   };
@@ -315,6 +341,14 @@ export function Tournaments() {
           onWatch={(tableId,session) => watchLive(detail, tableId,session)}
           onOpen={openDetail}
           onPropBet={() => navigate(`/propbet?create=last_longer&tournament=${encodeURIComponent(detail.id)}`)}
+          onReconcile={(missing) => {
+            if (missing) {
+              closeDetail();
+              toast({ kind: 'info', title: 'Tournament no longer available', body: 'Check your transaction history for any refunds.' });
+            }
+            void load();
+            void refreshUser();
+          }}
           onError={lobbyError}
         />
       )}

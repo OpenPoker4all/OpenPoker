@@ -5,7 +5,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {startServer} from './test-helpers.js';
 
-for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optional verified $1 membership coexist with a $'+received+' receipt for '+net+' USDC on Polygon',async()=>{
+for (const [received,net,scoped] of [[1,1],[4,1],[4,4],[1,1,true]]) test((scoped ? 'single Club: ' : '') + 'a free request and optional verified $1 membership coexist with a $'+received+' receipt for '+net+' USDC on Polygon',async()=>{
   const link='11111111-1111-4111-8111-111111111111',paymentId='22222222-2222-4222-8222-222222222222';
   // Speed up the recovery poll in this child. Never contact a real merchant.
   // The socket heartbeat keeps its pace: at 100 ms it cuts off a test process that is briefly busy.
@@ -27,7 +27,7 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     const payment={id:'${paymentId}',paymentLinkId:'${net===4?'33333333-3333-4333-8333-333333333333':link}',customerReference:reference,status:'paid',test:false,network:'polygon',currencyToken:'USDC',amountBaseUnits:'${net}000100',amountReceivedBaseUnits:'${received}000000',transactionId:'fixture-tx',paidAt:new Date().toISOString(),recipientWallet:'fixture-wallet'};
     return Response.json(polling ? {items:[payment]} : {payment});
   }`;
-  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:'on',GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
+  const s=await startServer({env:{GGPOKER_PAID_CLUB_ENTRY:scoped?'off':'on',GGPOKER_VERIFIED_CLUB_OWNER_ID:scoped?'2':'',GGPOKER_USAGE_BILLING:net===4?'enforce':'off',NODE_OPTIONS:'--import=data:text/javascript;base64,'+Buffer.from(mock).toString('base64'),NERVIXPAY_CLUB_MERCHANT_ID:'fixture',NERVIXPAY_CLUB_TOKEN:'fixture',DANGG_CLUB_ENTRY_PUBLISHER_ID:'creator',DANGG_FREE_CLUB_USDT_LINK:link,DANGG_VERIFIED_CLUB_LINKS:JSON.stringify({100:link})}});
   const db=new DatabaseSync(s.dataDir+'/ggpoker.db');let sock;
   db.exec('PRAGMA busy_timeout = 5000');
   try{
@@ -41,6 +41,21 @@ for (const [received,net] of [[1,1],[4,1],[4,4]]) test('a free request and optio
     assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,false,'publisher approval gates advertising');
     db.prepare("UPDATE marketplace_publishers SET status='approved' WHERE id='creator'").run();
     assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,true);
+    if (scoped) {
+      assert.equal((await s.get('/api/organizers/2',{token})).data.optionalVerificationEnabled,true);
+      db.exec(`INSERT INTO organizer_billing_memberships VALUES(3,'organizer',1,'2099-01-01');
+        INSERT INTO organizer_club_profiles VALUES(3,'Other club','',0,'','');`);
+      const other = await s.get('/api/organizers/3',{token});
+      assert.equal(other.status,200);
+      assert.equal(other.data.verifiedMembershipAvailable,false);
+      assert.equal(other.data.optionalVerificationEnabled,undefined);
+      for (const [id,body] of [[3,{membership:'verified'}],[2,{membership:'verified',tierId:'pass'}]]) {
+        const denied = await s.post('/api/organizers/'+id+'/entry',{token,body});
+        assert.equal(denied.status,409);
+        assert.match(denied.data.error,/free to join/);
+      }
+      assert.equal((await s.get('/api/organizers/2',{token})).data.paidEntryEnabled,false);
+    }
     // A Club with no saved profile is free as well, but its checkout refuses: the offer follows the checkout.
     db.prepare('DELETE FROM organizer_club_profiles WHERE owner_id=2').run();
     assert.equal((await s.get('/api/organizers/2',{token})).data.verifiedMembershipAvailable,false,'no offer that the checkout would refuse');
