@@ -70,6 +70,33 @@ export const HTML_CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+const EMBED_ORIGIN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/;
+
+/**
+ * The one website that may show the hub's pages inside its own (GGPOKER_EMBED_ORIGIN), or null.
+ * Exactly one https origin: a path, a wildcard or a second value stops the server from starting.
+ * @param {string | undefined} raw
+ * @returns {string | null}
+ */
+export function readEmbedOrigin(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  if (!EMBED_ORIGIN.test(value)) throw new Error('GGPOKER_EMBED_ORIGIN must be one https origin without a path, such as https://world.example.org');
+  return value;
+}
+
+/**
+ * Headers of an HTML page. With an embed origin only that website may frame it; x-frame-options
+ * cannot name a website, so it is left out and frame-ancestors decides. The session cookie stays
+ * SameSite=Lax, so a framed page is signed out and offers nothing of the player's to click on.
+ * @param {string | null} embedOrigin
+ */
+export function htmlSecurityHeaders(embedOrigin) {
+  if (!embedOrigin) return { ...SECURITY_HEADERS, 'content-security-policy': HTML_CSP };
+  const { 'x-frame-options': _denied, ...headers } = SECURITY_HEADERS;
+  return { ...headers, 'content-security-policy': HTML_CSP.replace("frame-ancestors 'none'", `frame-ancestors ${embedOrigin}`) };
+}
+
 const SWEEP_INTERVAL_MS = 1000;
 
 /**
