@@ -19,7 +19,7 @@ type T = {
   nextPayout?: number; nextPayoutJump?: {place: number; amount: number} | null;
   anteMode?: string; nextBreakAt?: number | null; breakEndsAt?: number | null;
   name?: string; prizePool?: number; level?: number; mode?: string; bounty?: number; buyin?: number | null; fee?: number | null;
-  bountyVariant?: string; progressiveBounty?: boolean; heroBounty?: number;
+  bountyVariant?: string; progressiveBounty?: boolean; heroBounty?: number; heroStack?: number;
   playersLeft?: number | null; tables?: number; breakUntil?:number | null; nextBlindAt?: number | null; handsToNextLevel?: number; pausedAt?: number;
   registrationClosesAt?: number | null;
   handForHand?: boolean; handForHandReason?: string | null; bubbleLeft?: number | null;
@@ -44,7 +44,7 @@ export function TournamentHud({ tournament, sb, bb, ante, walletKind }: { tourna
   const nextBreakMin = tournament.nextBreakAt && tournament.nextBreakAt > now
     ? Math.ceil((tournament.nextBreakAt - now) / 60_000)
     : null;
-  const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft);
+  const tickets = satelliteTicketsLabel(tournament.payouts || [], tournament.playersLeft, tournament.heroStack);
   const bountyRow = hudBounty(tournament, tournament.heroBounty);
   const box = infoBoxRows({ ...tournament, tickets }, now, walletKind, playMoney);
   return (

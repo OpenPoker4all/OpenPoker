@@ -43,3 +43,13 @@ test('the phone HUD hides the prize pool but keeps a satellite ticket line', asy
   assert.match(css, /\.tt-hud-pool:not\(\.tt-hud-tickets\) \{ display: none; \}/);
   assert.match(hud, /tickets \? 'tt-hud-pool tt-hud-tickets'/);
 });
+
+test('target-stack progress replaces fixed seat counts and cash bubble predictions', async () => {
+  const { bubbleStatus, minCashText, finishPrizeText } = await import('../src/lib/tournamentPrizes.ts');
+  const payouts = [{ place: 1, amount: 0, ticket: 'target_stack:1800' }];
+  assert.equal(bubbleStatus(payouts, 4), null);
+  assert.equal(satelliteTicketsLabel(payouts, 4), 'Target 1,800');
+  assert.equal(tablePrizeText({ payouts, heroStack: 1000 }, 'PLAY', String), '1,000 / 1,800 chips');
+  assert.equal(minCashText(payouts, String), 'Target Stack (1,800) ticket');
+  assert.equal(finishPrizeText({ ticket: 'Satellite ticket' }, String), 'Satellite ticket');
+});

@@ -33,6 +33,17 @@ export function TourneyRebuyPrompt({ tournament, me, bb, until, now, onDecline, 
   if (!text) return null;
   const secondsLeft = Math.max(0, Math.ceil((until - now) / 1000));
 
+  const decline = async () => {
+    setBusy(true);
+    try {
+      await api.declineTournamentRebuy(String(tournament.id), until);
+      onDecline();
+    } catch (e: any) {
+      if (e?.status === 409) onDecline();
+      else setError(e?.message || 'Could not decline rebuy');
+    } finally { setBusy(false); }
+  };
+
   const rebuy = async () => {
     setBusy(true); setError('');
     try {
@@ -60,8 +71,8 @@ export function TourneyRebuyPrompt({ tournament, me, bb, until, now, onDecline, 
           {error && <p className="small" style={{ color: '#ff8a8a' }}>{error}</p>}
         </div>
         <div className="modal-foot">
-          <button className="btn btn-dark" onClick={onDecline} disabled={busy}>{refused ? 'Close' : 'Decline'}</button>
-          <button className="btn btn-gold" onClick={rebuy} disabled={busy || refused}>{busy ? 'Rebuying…' : `Rebuy ${text.fee}`}</button>
+          <button className="btn btn-dark" onClick={decline} disabled={busy}>{refused ? 'Close' : 'Decline'}</button>
+          <button className="btn btn-gold" onClick={rebuy} disabled={busy || refused}>{busy ? 'Please wait…' : `Rebuy ${text.fee}`}</button>
         </div>
       </div>
     </div>

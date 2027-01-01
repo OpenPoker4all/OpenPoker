@@ -46,7 +46,7 @@ async function running(tag, { breakNow = false } = {}) {
   const hero = players[0];
   const play = await srv.post(`/api/tournaments/${id}/play`, { token: hero.token });
   assert.equal(play.status, 200, JSON.stringify(play.data));
-  return { srv, id, hero, tableId: play.data.tableId };
+  return { srv, id, hero, tableId: play.data.tableId, players };
 }
 
 test('one rebuy decision is charged once, a retry gets its first result, and the table names the route and currency', { timeout: 60_000 }, async () => {
@@ -110,4 +110,66 @@ test('a free add-on retried after a lost response gets its receipt, not a refusa
   } finally {
     await srv.stop();
   }
+});
+
+for (const expired of [false, true]) test(`restart with a ${expired ? 'lapsed' : 'live'} rebuy offer preserves the decision and finish`, async () => {
+  const { srv, id, hero, tableId, players } = await running(expired ? 'past' : 'live');
+  await srv.stop();
+  const offerUntil = Date.now() + (expired ? -1000 : 25000);
+  const seats = players.map(({ user }, seat) => ({
+    id: user.id, nick: user.nick, seat, stack: seat === 0 ? 0 : seat === 1 ? 2000 : 1000,
+    ...(seat === 0 ? { rebuyOfferUntil: offerUntil, rebuyPrompted: true } : {}),
+  }));
+  const snapshot = { version: 1, entrants: FIELD, level: 1, finished: [], flights: [{ id: tableId, index: 1, players: seats }] };
+  update(srv, "INSERT OR REPLACE INTO tourney_state(tournament_id,state,updated_at) VALUES(?,?,datetime('now'))", id, JSON.stringify(snapshot));
+  const resumed = await startServer({ dataDir: srv.dataDir, env: { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  const socket = resumed.socket(hero.token);
+  const post = (path, body) => resumed.post('/api/tournaments/' + id + path, { token: hero.token, body });
+  try {
+    await socket.opened;
+    socket.send({ type: 'join_table', tableId, rejoin: true });
+    if (!expired) {
+      const { state } = await socket.nextType('state');
+      assert.equal(state.players.find(p => p.isMe).rebuyOfferUntil, offerUntil);
+      assert.equal((await post('/rebuy/decline', { offerUntil: offerUntil - 1 })).status, 409);
+      assert.equal((await post('/rebuy/decline', { offerUntil })).status, 200);
+      assert.equal((await post('/rebuy/decline', { offerUntil })).data.duplicate, true);
+    }
+    const buy = await post('/rebuy', { idempotencyKey: 'bust-' + offerUntil });
+    assert.ok([400, 409].includes(buy.status), JSON.stringify(buy.data));
+    const { finish } = await socket.next(m => m.type === 'tournament_finish', 6000);
+    assert.equal(finish.id, hero.user.id);
+    assert.equal(finish.place, FIELD);
+    assert.equal(finish.provisional, true);
+    assert.equal(read(resumed, "SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND kind='tourney_rebuy'", id)[0].n, 0);
+  } finally { await socket.close(); await resumed.stop(); }
+});
+
+test('a player who rejoins a provisional finish receives their final result on that socket', async () => {
+  const { srv, id, hero, tableId, players } = await running('reconnect');
+  await srv.stop();
+  const offerUntil = Date.now() + 30000;
+  const snapshot = {
+    version: 1, entrants: FIELD, level: 1,
+    finished: [{ id: hero.user.id, nick: hero.user.nick, tableId, place: 3, payout: 0 }],
+    flights: [{ id: tableId, index: 1, players: [
+      { id: players[1].user.id, nick: players[1].user.nick, seat: 1, stack: 3000 },
+      { id: players[2].user.id, nick: players[2].user.nick, seat: 2, stack: 0, rebuyOfferUntil: offerUntil, rebuyPrompted: true },
+    ] }],
+  };
+  update(srv, "INSERT OR REPLACE INTO tourney_state(tournament_id,state,updated_at) VALUES(?,?,datetime('now'))", id, JSON.stringify(snapshot));
+  const resumed = await startServer({ dataDir: srv.dataDir, env: { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  const socket = resumed.socket(hero.token);
+  try {
+    await socket.opened;
+    socket.send({ type: 'join_table', tableId, rejoin: true });
+    const first = await socket.nextType('tournament_finish');
+    assert.equal(first.finish.provisional, true);
+    const decline = await resumed.post('/api/tournaments/' + id + '/rebuy/decline', { token: players[2].token, body: { offerUntil } });
+    assert.equal(decline.status, 200);
+    const final = await socket.next(m => m.type === 'tournament_finish' && !m.finish.provisional, 8000);
+    assert.equal(final.finish.id, hero.user.id);
+    assert.equal(final.finish.place, 3);
+    assert.equal(final.finish.payout, read(resumed, "SELECT amount FROM transactions WHERE tournament_id=? AND user_id=? AND kind='tourney_payout'", id, hero.user.id)[0].amount);
+  } finally { await socket.close(); await resumed.stop(); }
 });

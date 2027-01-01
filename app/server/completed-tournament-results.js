@@ -49,6 +49,7 @@ export function completedTargetStackResults(db, tournament, ticketReference) {
     const rank = field - index;
     rows.push({ id: row.id, rank, finish: ordinal(rank) });
   });
+  rows.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
   const known = new Set(rows.map(row => row.id));
   for (const id of players.keys()) if (!known.has(id)) rows.push({ id, rank: null, finish: 'Not qualified' });
   return rows.map(row => ({ ...row, nick: players.get(row.id), stack: 0, table: null, isBot: false, finished: true, payout: 0 }));
@@ -100,7 +101,7 @@ export function completedTournamentResults(db, tournament) {
   }
   if (places.size !== field) return null;
   // The head price is not the amount earned. Scope credits to this run of a recurring event.
-  const bounties = tournament.mode === 'BOUNTY' && !tournament.chip_economy
+  const bounties = ['BOUNTY', 'MYSTERY'].includes(tournament.mode) && !tournament.chip_economy
     ? completedBounties(db, tournament) : null;
   return Array.from({ length: field }, (_, index) => {
     const rank = index + 1, row = places.get(rank);
@@ -123,6 +124,16 @@ import { compareBustOrder } from './tournament-room.js';
 export function completedBounties(db, t) {
   const stamp = t.award_run ? `${t.start_at}#${t.award_run}` : t.start_at;
   const funded = `bounty:${t.id}@${stamp}:`;
+  if (t.mode === 'MYSTERY') {
+    const suffix = ':' + (t.payout_curve === 'gg' ? stamp : t.award_run);
+    const rows = db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
+      WHERE tournament_id=? AND kind='mystery_bounty' AND
+        (reference=? OR instr(reference,?)=1 OR CASE WHEN ? THEN substr(reference,-length(?))=?
+          ELSE ? IS NULL OR datetime(created_at)>=datetime(?) END)
+      GROUP BY user_id`).all(t.id, `mystery-remainder:${t.id}:${stamp}`, funded,
+        t.payout_curve === 'gg' || t.award_run ? 1 : 0, suffix, suffix, t.start_at ?? null, t.start_at ?? null);
+    return new Map(rows.map(row => [row.user_id, row.earned]));
+  }
   const suffix = ':' + (t.payout_curve === 'gg' ? stamp : t.award_run);
   const rows = db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
     WHERE tournament_id=? AND kind IN ('bounty','pko_winner_bounty')

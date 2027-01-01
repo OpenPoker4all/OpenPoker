@@ -104,3 +104,21 @@ test('no rebuy offer while chips are already on the way to the seat', () => {
   assert.equal(t.openRebuyWindow(Date.now()), false);
   assert.equal(mine(t.snapshotFor(1), 1).rebuyOfferUntil, 0);
 });
+
+test('checkpoint the deadline before showing it and release the last decline immediately', () => {
+  const { t, busted } = bustTable();
+  let saved;
+  t.hooks.saveRebuyWindow = table => { saved = table.seatOf(1).player.rebuyOfferUntil; return true; };
+  assert.equal(t.openRebuyWindow(), true);
+  assert.equal(saved, busted.rebuyOfferUntil);
+  t.declineRebuy(1);
+  assert.ok(t.nextHandAt < saved);
+  assert.equal(t.openRebuyWindow(), false);
+});
+
+test('a failed checkpoint does not publish an offer which recovery could extend', () => {
+  const { t, busted } = bustTable();
+  t.hooks.saveRebuyWindow = () => false;
+  assert.equal(t.openRebuyWindow(), true, 'retry before clearing the seat');
+  assert.ok(!busted.rebuyPrompted && !busted.rebuyOfferUntil);
+});
