@@ -27,7 +27,7 @@ const QUERIES = Object.freeze({
   openChipSessions: `SELECT session_id, organizer_id, user_id, table_id, held, opened_at FROM organizer_chip_sessions
     WHERE status = 'open' AND opened_at < ? ORDER BY opened_at LIMIT ?`,
   // Buybacks the organizer never settled; chips sit in payout:<id>.
-  waitingBuybacks: `SELECT id, organizer_id, requester_id, chips, state, updated_at FROM organizer_chip_buybacks
+  waitingBuybacks: `SELECT id, organizer_id, requester_id, chips, state, processing_at, updated_at FROM organizer_chip_buybacks
     WHERE state IN ('requested', 'reported', 'disputed') AND updated_at < ? ORDER BY updated_at LIMIT ?`,
   // Credit lines that lock the borrower's wallet until settled.
   openSessionCredits: `SELECT id, organizer_id, user_id, amount, state, updated_at FROM organizer_session_credits
