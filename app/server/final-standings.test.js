@@ -237,3 +237,19 @@ test('mystery standings include drawn envelopes and the undrawn remainder for th
     assert.equal(finalStandings(db, event(db)).players[0].bounty, 8000);
   } finally { db.close(); }
 });
+
+test('funded Mystery credits match only the current run prefix in saved and live standings', () => {
+  const db = fixture({ mode: 'MYSTERY' });
+  try {
+    const start = '2027-01-01T10:00:00Z';
+    db.prepare("UPDATE tournaments SET award_run='edition', start_at=?").run(start);
+    const award = db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference) VALUES(1,'mystery_bounty',?,'PLAY','cup',?)");
+    award.run(7800, `bounty:cup@${start}#edition:draw:1`);
+    award.run(4000, `bounty:cup@${start}#edition2:draw:1`);
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 1, nick: 'Ana', prize: 10000, place: 1 }] });
+    const saved = JSON.parse(db.prepare('SELECT result FROM tournament_final_standings').get().result);
+    assert.equal(saved.players[0].bounty, 7800);
+    assert.equal(finalStandings(db, event(db)).players[0].bounty, 7800);
+  } finally { db.close(); }
+});

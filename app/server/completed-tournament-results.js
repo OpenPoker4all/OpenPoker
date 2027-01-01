@@ -123,17 +123,17 @@ import { compareBustOrder } from './tournament-room.js';
 // Funded bounties prefix the run stamp, while PKO receipts append a run key.
 export function completedBounties(db, t) {
   const stamp = t.award_run ? `${t.start_at}#${t.award_run}` : t.start_at;
+  const funded = `bounty:${t.id}@${stamp}:`;
   if (t.mode === 'MYSTERY') {
     const suffix = ':' + (t.payout_curve === 'gg' ? stamp : t.award_run);
     const rows = db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
       WHERE tournament_id=? AND kind='mystery_bounty' AND
-        (reference=? OR CASE WHEN ? THEN substr(reference,-length(?))=?
+        (reference=? OR instr(reference,?)=1 OR CASE WHEN ? THEN substr(reference,-length(?))=?
           ELSE ? IS NULL OR datetime(created_at)>=datetime(?) END)
-      GROUP BY user_id`).all(t.id, `mystery-remainder:${t.id}:${stamp}`,
+      GROUP BY user_id`).all(t.id, `mystery-remainder:${t.id}:${stamp}`, funded,
         t.payout_curve === 'gg' || t.award_run ? 1 : 0, suffix, suffix, t.start_at ?? null, t.start_at ?? null);
     return new Map(rows.map(row => [row.user_id, row.earned]));
   }
-  const funded = `bounty:${t.id}@${stamp}:`;
   const suffix = ':' + (t.payout_curve === 'gg' ? stamp : t.award_run);
   const rows = db.prepare(`SELECT user_id, SUM(amount) AS earned FROM transactions
     WHERE tournament_id=? AND kind IN ('bounty','pko_winner_bounty')

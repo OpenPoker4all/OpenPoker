@@ -2989,6 +2989,8 @@ function recoverTournamentFinish(ws, room, tableId) {
   const final = finalStandings(db, t)?.players.find(p => p.id === ws.userId);
   if (!final && (t.reentry_max || t.rebuy_max || t.addon_chips)) {
     if (!t.rebuy_max || t.status !== 'running' || t.reentry_max) return false;
+    // Keep the result subscription without joining the table as a spectator.
+    ws.tables.add(tableId);
     sendTournamentFinish(ws, t, tableId, { ...row, provisional: true, payout: 0 });
     return true;
   }

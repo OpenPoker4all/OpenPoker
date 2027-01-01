@@ -144,3 +144,32 @@ for (const expired of [false, true]) test(`restart with a ${expired ? 'lapsed' :
     assert.equal(read(resumed, "SELECT COUNT(*) n FROM transactions WHERE tournament_id=? AND kind='tourney_rebuy'", id)[0].n, 0);
   } finally { await socket.close(); await resumed.stop(); }
 });
+
+test('a player who rejoins a provisional finish receives their final result on that socket', async () => {
+  const { srv, id, hero, tableId, players } = await running('reconnect');
+  await srv.stop();
+  const offerUntil = Date.now() + 30000;
+  const snapshot = {
+    version: 1, entrants: FIELD, level: 1,
+    finished: [{ id: hero.user.id, nick: hero.user.nick, tableId, place: 3, payout: 0 }],
+    flights: [{ id: tableId, index: 1, players: [
+      { id: players[1].user.id, nick: players[1].user.nick, seat: 1, stack: 3000 },
+      { id: players[2].user.id, nick: players[2].user.nick, seat: 2, stack: 0, rebuyOfferUntil: offerUntil, rebuyPrompted: true },
+    ] }],
+  };
+  update(srv, "INSERT OR REPLACE INTO tourney_state(tournament_id,state,updated_at) VALUES(?,?,datetime('now'))", id, JSON.stringify(snapshot));
+  const resumed = await startServer({ dataDir: srv.dataDir, env: { GGPOKER_TOURNEY_SCHEDULER_MS: '100' } });
+  const socket = resumed.socket(hero.token);
+  try {
+    await socket.opened;
+    socket.send({ type: 'join_table', tableId, rejoin: true });
+    const first = await socket.nextType('tournament_finish');
+    assert.equal(first.finish.provisional, true);
+    const decline = await resumed.post('/api/tournaments/' + id + '/rebuy/decline', { token: players[2].token, body: { offerUntil } });
+    assert.equal(decline.status, 200);
+    const final = await socket.next(m => m.type === 'tournament_finish' && !m.finish.provisional, 8000);
+    assert.equal(final.finish.id, hero.user.id);
+    assert.equal(final.finish.place, 3);
+    assert.equal(final.finish.payout, read(resumed, "SELECT amount FROM transactions WHERE tournament_id=? AND user_id=? AND kind='tourney_payout'", id, hero.user.id)[0].amount);
+  } finally { await socket.close(); await resumed.stop(); }
+});
