@@ -157,7 +157,8 @@ import { commitMysteryDraw, deleteRoomSnapshot, loadRoomSnapshot, oneStep, saveR
 import { breakSchedule, breakState } from './tournament-clock.js';
 import {flipRunningLobby} from './flip-running-lobby.js';
 import { flipFinishedLobby } from './flip-finished-lobby.js';
-import { finalStandings, lastResult, keepFinalStandings, recordStandings } from './final-standings.js';
+import { hasWholeChips } from './chip-units.js';
+import { finishAmount, finalStandings, lastResult, keepFinalStandings, recordStandings } from './final-standings.js';
 import { baseBlinds, levelMinutes, tournamentGame, tournamentLobby } from './tournament-lobby.js';
 import {
   ggTournamentDescriptorPatch,
@@ -2890,6 +2891,31 @@ function settleDeferredPrizes(t, room) {
   }
 }
 
+// Send a player's own place before the flight can break, and again on a
+// rejoin. A spectator must never receive somebody else's finish dialog.
+function sendTournamentFinish(client, t, tableId, row, bounty = {}) {
+  const { id, nick, place, payout, ticket } = row;
+  if (client.readyState !== 1 || client.userId !== id) return;
+  client.send(JSON.stringify({ type: 'tournament_finish', tableId, tournamentId: t.id,
+    finish: { id, nick, place, payout, ticket, tableName: t.name, playChips: hasWholeChips(t),
+      chipEconomy: !!t.chip_economy, ...bounty } }));
+}
+
+function recoverTournamentFinish(ws, room, tableId, table) {
+  const row = room.finished.find(r => r.id === ws.userId && r.tableId === tableId);
+  if (!row || room.tableOf(ws.userId)) return false;
+  const t = db.prepare('SELECT * FROM tournaments WHERE id=?').get(room.id);
+  if (!t || !canViewTournament(room.id, ws.userId)) return false;
+  // Re-entry can change a provisional place. Prefer the completed run's
+  // saved award, which also includes any previously distributed deal share.
+  const final = finalStandings(db, t)?.players.find(p => p.id === ws.userId);
+  if (!final && (t.reentry_max || t.rebuy_max || t.addon_chips)) return false;
+  const result = final ? { ...final, place: final.rank } :
+    { ...row, payout: finishAmount(room, row.id, row.payout), ticket: room.payouts().find(p => p.place === row.place)?.ticket };
+  sendTournamentFinish(ws, t, tableId, result, table ? ggFinishBounty(table, ws.userId) : {});
+  return true;
+}
+
 /** Build a live multi-table room; TournamentRoomOwner caches and restores it. */
 function makeTournamentRoom(t) {
   const seats = isMysteryBattle(t) ? 5 : isFlipGo(t) ? 8 : (Number(t.seats_per_table) > 1 ? Number(t.seats_per_table) : (t.table_size ?? TOURNAMENT_SEATS));
@@ -3055,6 +3081,11 @@ function makeTournamentRoom(t) {
         if (!provisional && (payout > 0 || finishBounty.bountyWon > 0) && table) table.emit({ type: 'tourney_payout', id: playerId, nick, place, payout, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...finishBounty });
         const offer = table && reentryOffer({ reentryMax: t.reentry_max, lateRegOpen: room.isLateRegOpen(), payout,
           entriesUsed: getReentryRecord(db, t.id, playerId)?.entries, buyin: t.buyin, fee: t.fee });
+        if (table && !offer && !provisional && !ticket) {
+          for (const client of LIVE_TABLES.get(tableId).clients) {
+            sendTournamentFinish(client, t, tableId, { id: playerId, nick, place, payout: finishAmount(room, playerId, payout) }, finishBounty);
+          }
+        }
         if (offer) table.emit({ type: 'reentry_offer', playerId, tournamentId: t.id, ...offer });
       },
       // An event that lost every seat closes without a champion (see settleEmptyField).
@@ -3161,7 +3192,7 @@ function makeTournamentRoom(t) {
         // A failed settlement is retried. Never add a wallet prize to the tournament stack
         // or publish a win until both the award and tournament completion have succeeded.
         if (table) {
-          const award = { nick, id: playerId, prize, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t),
+          const award = { nick, id: playerId, prize: finishAmount(room, playerId, prize), playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t),
             ...ggFinishBounty(table, playerId) };
           table.tournament.winner = { ...award, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
@@ -4951,7 +4982,7 @@ const server = http.createServer(async (req, res) => {
       if (tournamentIsFull(t, room)) return json(res, 400, { error: 'Tournament is full' });
       const startAt = Date.parse(t.start_at);
       const lateEnd = registrationClosedAt || (Number.isFinite(startAt) ? startAt + (Number(t.late_reg) || 0) * 60000 : null);
-      if ((room && !t.late_reg) || (lateEnd != null && Date.now() > lateEnd)) {
+      if ((room && !t.late_reg) || (lateEnd != null && Date.now() >= lateEnd)) {
         return json(res, 400, { error: 'Late registration closed' });
       }
       if (t.payout_curve === 'gg' && countUserLiveTournamentSeats(TOURNAMENT_ROOMS, LIVE_TABLES, u.id) >= MAX_CONCURRENT_TOURNAMENT_TABLES) {
@@ -7344,6 +7375,7 @@ wss.on('connection', (ws, req) => {
         // Only a known retired flight can redirect, and only to the caller's own seat.
         if (!msg.observe && ws.userId) {
           for (const [id, room] of TOURNAMENT_ROOMS) {
+            if (room.retiredFlights.has(msg.tableId) && recoverTournamentFinish(ws, room, msg.tableId)) return;
             const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
             if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
           }
@@ -7416,6 +7448,7 @@ wss.on('connection', (ws, req) => {
               reason: 'redirect', index: room.flightIndexOf(actual.cfg.id), stack,
             }));
           }
+          if (room && !actual && recoverTournamentFinish(ws, room, msg.tableId, table)) return;
           entry.clients.add(ws);
           ws.tables.add(msg.tableId);
           ws.send(JSON.stringify({ type: 'joined', tableId: msg.tableId, seat: null, observe: true }));

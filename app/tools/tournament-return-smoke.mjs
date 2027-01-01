@@ -5,7 +5,7 @@ import { startServer } from '../server/test-helpers.js';
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, pipe: true });
 try {
-  await Promise.all(['cancel', 'underfilled', 'live'].map(check));
+  await Promise.all(['cancel', 'underfilled', 'live', 'back'].map(check));
 } finally {
   await browser.close();
 }
@@ -23,7 +23,9 @@ async function check(mode) {
     assert.equal(made.status, 200);
     const route = '/api/tournaments/' + id;
     const tokens = [];
-    for (const login of ['returnAlice', 'returnBob']) {
+    const names = ['returnAlice', 'returnBob'];
+    if (mode === 'back') names.push('returnCarol', 'returnDan', 'returnEd');
+    for (const login of names) {
       const account = await srv.post('/api/auth/register', { body: { login, nick: login, password: 'fixture-only-123' } });
       const { token } = account.data;
       assert.equal((await srv.post(route + '/register', { token })).status, 200);
@@ -31,10 +33,11 @@ async function check(mode) {
       if (mode === 'underfilled') break;
     }
     let link = srv.base + '/#/tournaments?id=' + id;
-    if (mode === 'live') {
+    if (mode === 'live' || mode === 'back') {
       srv.makeDue(id);
       const play = await srv.post(route + '/play', { token: tokens[0] });
-      link = srv.base + '/#/table/' + play.data.tableId + '?resume=1';
+      assert.equal(play.status, 200);
+      if (mode === 'live') link = srv.base + '/#/table/' + play.data.tableId + '?resume=1';
     }
     const pages = await Promise.all([390, 1440].map(async (width, index) => {
       const page = await (await browser.createBrowserContext()).newPage();
@@ -45,10 +48,32 @@ async function check(mode) {
         sessionStorage.setItem('ggpoker.entered', '1');
       }, tokens[index] ?? tokens[0]);
       await page.goto(link);
-      await page.waitForFunction(live => live ? document.body.innerText.includes('returnAlice') :
+      if (mode !== 'back') await page.waitForFunction(live => live ? document.body.innerText.includes('returnAlice') :
         document.body.innerText.includes('Unregister') && document.body.innerText.includes('5,989.00'), {}, mode === 'live');
       return page;
     }));
+    if (mode === 'back') {
+      await Promise.all(pages.map(async (page, index) => {
+        await page.waitForSelector('.tl-actions .tl-btn.go');
+        await page.$eval('.tl-actions .tl-btn.go', button => button.click());
+        await page.waitForSelector('.seat-lobby');
+        if (index === 1) {
+          await page.$eval('.table-leave-btn', button => button.click());
+          await page.waitForSelector('.modal-foot .btn-red');
+          const warning = await page.$eval('.modal-body', el => el.innerText);
+          assert.match(warning, /forfeit/i);
+          assert.doesNotMatch(warning, /returned to your balance/);
+          await page.$eval('.modal-foot .btn-dark', button => button.click());
+        }
+        await page.goBack();
+        await page.waitForFunction(() => location.hash.startsWith('#/tournaments'));
+        await page.waitForSelector('.tl-actions .tl-btn.go', { timeout: 5000 });
+        const resumed = await srv.post(route + '/play', { token: tokens[index] });
+        assert.equal(resumed.status, 200, 'Back must not surrender the seat');
+      }));
+      console.log(mode, 'passed at 390 and 1440');
+      return;
+    }
     if (mode === 'underfilled') srv.makeDue(id);
     else assert.equal((await srv.post(url + '/' + id + '/cancel', { token: admin, body: {} })).status, 200);
     await Promise.all(pages.map(async page => {

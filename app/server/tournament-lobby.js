@@ -48,7 +48,7 @@ export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_playe
     endsAt,
     closesAtLevel: endsAt == null ? null : Math.min(t.ruleset === 'play_flip_go' && !t.chip_economy ? flipGoLevels.length : (levels.length || MAX_TOURNAMENT_LEVEL), levelsElapsed(breakSchedule(t), startAt, endsAt, levelMin * MINUTE) + 1),
     full,
-    open: !t.itm_closed && !full && endsAt != null && (t.ruleset ? now < endsAt : now <= endsAt) && ['registering', 'running'].includes(t.status),
+    open: !t.itm_closed && !full && endsAt != null && now < endsAt && ['registering', 'running'].includes(t.status),
   };
 }
 
@@ -114,6 +114,9 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   const structure = blindStructure(t);
   const breaks = breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
   const lateReg = lateRegistration(t, now, full);
+  // A deal fixes the pool just like the authoritative register endpoint does.
+  // Keep the lobby action in lockstep so a stale countdown cannot advertise entry.
+  if (room?.deal || room?.dealLocksPool?.() || room?.goPlaces) lateReg.open = false;
   const nextBreak = nextBreakWindow(t, now);
   const extra = { minPlayers: minimumField(t) };
   if (nextBreak) extra.nextBreak = nextBreak;

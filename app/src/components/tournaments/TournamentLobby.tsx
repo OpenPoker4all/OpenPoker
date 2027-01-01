@@ -226,6 +226,16 @@ export function TournamentLobby(props: Props) {
   const onClose = () => setOpen(false);
   useParticleReveal(open, true, { root: rootRef, node: windowRef, canvas: canvasRef }, finish, revealOriginRect);
   const [d, setD] = useState<TournamentDetail | null>(null);
+  // The registration deadline can fall between polls. Also close late responses
+  // that were captured while entry was still possible.
+  useEffect(() => {
+    const end = d?.lateReg.endsAt;
+    if (!d?.lateReg.open || !end || end - Date.now() > 2_147_483_647) return;
+    const timer = window.setTimeout(() => {
+      setD(current => current === d ? { ...d, lateReg: { ...d.lateReg, open: false } } : current);
+    }, Math.max(0, end - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [d]);
   const [left, setLeft] = useState<LeftTab>('rules');
   const [centre, setCentre] = useState<CentreTab>('info');
   const [right, setRight] = useState<RightTab>('players');

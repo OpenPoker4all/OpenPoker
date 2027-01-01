@@ -54,7 +54,7 @@ export const wholeChipEvent = (state: TableUnitState | null | undefined, evt: Aw
 /** What a finisher won, with the unit named when it is whole chips. */
 export function finishMoneyText(state: TableUnitState | null | undefined, evt: AwardUnit, amount: number): string {
   if (!wholeChipEvent(state, evt)) return playMoney(amount);
-  return `${Number(amount).toLocaleString(appLocale())} ${state?.walletKind === 'organizer_chips' ? 'Cash Chips' : 'Play Money'}`;
+  return `${Number(amount).toLocaleString(appLocale())} ${state?.walletKind === 'organizer_chips' || evt.chipEconomy ? 'Cash Chips' : 'Play Money'}`;
 }
 
 /** An entry cost as the registration toast says it: whole-chip Play Money events name their unit. */
