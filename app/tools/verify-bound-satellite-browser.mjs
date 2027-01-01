@@ -29,6 +29,10 @@ const guest = db.prepare("SELECT DISTINCT u.id,u.nick,u.login FROM transactions 
 assert.ok(guest, 'Fixture must retain the paid guest');
 const clicked = qualifiers.find(isGuest) || qualifiers[0];
 const snapshot = () => Object.fromEntries(['hands', 'transactions', 'users', 'tourney_regs', 'tourney_award_entries', 'satellite_target_receipts'].map(table => [table, db.prepare(table === 'users' ? 'SELECT id,balance,play_chips,tickets,gems FROM users ORDER BY id' : `SELECT * FROM ${table} ORDER BY rowid`).all()]));
+// The accelerated fixture can include live rotation tables. Startup restores
+// those even with scheduling off, so unrelated bot hands race the read-only
+// check. Disable their recovery only in this disposable browser copy.
+db.prepare("UPDATE tournaments SET enabled=0 WHERE status='running' AND id LIKE 'play-rotation-%' AND id NOT IN (?,?)").run(source.id, target.id);
 const before = snapshot();
   server = await startServer({ dataDir, env: { DANGG_PLAY_ROTATION: '0', GGPOKER_SHOWCASE_TOURNAMENTS: '0', GGPOKER_SEED_DEMO: '0', GGPOKER_TOURNEY_SCHEDULER_MS: '600000' } });
   const token = await server.login('admin', 'admin123');

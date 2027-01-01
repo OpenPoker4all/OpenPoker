@@ -38,6 +38,22 @@ export function isPublicPath(tenantSubdomain: string | null, route: string): boo
   return !!tenantSubdomain && (path === '' || path === '/');
 }
 
+export function resolveTenantSubdomain(hostname = typeof window === 'undefined' ? '' : window.location.hostname): string | null {
+  const host = hostname.toLowerCase();
+  const match = host.match(/^([a-z0-9-]+)\.openplayers\.live$/);
+  if (!match || match[1] === 'www' || match[1] === 'staging') return null;
+  return match[1];
+}
+
+/** Keep the Club behind a header login, just like its Request to join button. */
+export function clubLoginRoute(route: string, hostname: string): string {
+  const [path, query] = route.split('?');
+  const tenant = resolveTenantSubdomain(hostname);
+  const club = path === '/' && new URLSearchParams(query).get('play') !== '1' &&
+    tenant && tenant !== 'creator' && tenant !== 'creators' ? '/c/' + tenant : path;
+  return CLUB_CASINO_PATH.test(club) ? '/login?returnTo=' + encodeURIComponent(club.slice(1)) : '/login';
+}
+
 /** True when sign-in was opened from a club page's "Request to join". */
 export function signInJoinsClub(route: string): boolean {
   const [path, query = ''] = route.split('?');

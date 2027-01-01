@@ -19,7 +19,7 @@ import { organizerSpinOutcome } from './organizer-spin-prizes.js';
 import { SPIN_SEATS, SPIN_TICKET_TOTAL, isSpinStake, spinBlindLevel, spinOutcome } from './spin.js';
 import { publicSpinProduct, spinProductOutcome } from './spin-products.js';
 import { ACTION_SECONDS, isRushGame, parseActionSeconds } from './validate.js';
-import { breakState, syncBlindClock, levelDeadline } from './tournament-clock.js';
+import { breakState, syncBlindClock, levelDeadline, levelTiming } from './tournament-clock.js';
 import { clampTournamentLevel, tournamentLevelBlinds } from './tournament-blinds.js';
 import { integerBounty, progressivePayout } from './progressive-bounty.js';
 import { hasWholeChips } from './chip-units.js';
@@ -2199,7 +2199,7 @@ export class PokerTable {
     this.appliedLevel = level;
     this.setTournamentBlinds(level);
     this.levelStartedAt = Number(this.tournament.levelStartedAt) || this.levelStartedAt;
-    const nextBlindAt = levelDeadline(this.tournament, this.levelStartedAt, Number(this.tournament.blindEvery || 0) * 60000);
+    const nextBlindAt = this.tournament.levelEveryHands > 0 ? null : levelDeadline(this.tournament, this.levelStartedAt, Number(this.tournament.blindEvery || 0) * 60000);
     this.emit({ type: 'blinds_up', sb: this.sb, bb: this.bb, ante: this.ante, level, nextBlindAt });
   }
 
@@ -2829,6 +2829,10 @@ export class PokerTable {
   /** The table as a watcher sees it: safe to send to everyone. */
   sharedSnapshot() {
     const now = Date.now();
+    const timing = this.tournament && levelTiming(this.tournament, this.handNo);
+    const rest = this.tournament && breakState(this.tournament, now);
+    const breakUntil = this.tournament && Math.max(Number(this.tournament.goBreak?.until) || 0,
+      Number(this.tournament.activeBreak?.endAt) || 0, rest.breakEndsAt || 0);
     const spinTerms = this.spin && this.cfg.chip_economy
       ? this.spinOutcome || this.hooks.spinOutcome?.(this) || organizerSpinOutcome(Number(this.cfg.min_buyin), this.cfg.rakePercent ?? 5) : null;
     return {
@@ -2902,8 +2906,10 @@ export class PokerTable {
       runItOffered: this.offersRunIt(),
       boards: this.boards?.length ? this.boards.map((b) => b.map(cardStr)) : null,
       tournament: this.tournament ? {
-        breakUntil: Math.max(Number(this.tournament.goBreak?.until) || 0, Number(this.tournament.activeBreak?.endAt) || 0) || null,
-        nextBreakAt: this.tournament.nextBreakAt ?? null,
+        ...timing,
+        ...rest,
+        breakUntil: breakUntil || null,
+        nextBreakAt: breakUntil > now ? null : (this.tournament.nextBreakAt ?? rest.nextBreakAt),
         id: this.cfg.tournamentId || null,
         goDealAvailable:!!this.tournament.flipGoFinal && this.cfg.seats===9,
         dealAvailable: !!this.tournament.dealAvailable,
@@ -2943,8 +2949,8 @@ export class PokerTable {
         fft: this.tournament.fft || null,
         ticket: this.tournament.ticket || '',
         winner: this.tournament.winner || null,
-        nextBlindAt: this.levelStartedAt ? levelDeadline(this.tournament, this.tournament.levelStartedAt, Number(this.tournament.blindEvery || 10) * 60000) : null,
-        ...breakState(this.tournament, Date.now()),
+        nextBlindAt: !timing.handsToNextLevel && this.levelStartedAt
+          ? levelDeadline(this.tournament, this.tournament.levelStartedAt, Number(this.tournament.blindEvery || 10) * 60000) : null,
         anteMode: this.tournament.anteMode,
         managed: !!this.tournament.managed,
         tableIndex: Number(this.cfg.flightIndex) || 1,

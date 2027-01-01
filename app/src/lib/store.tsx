@@ -8,7 +8,7 @@ import { subscribePrefs } from './prefsSync';
 import { applyMotionPref } from './motion';
 import { restoreAccountSettings } from './settingsStore';
 import { landingRoute } from './phoneNav';
-import { marketplaceAuthDestination, resolveEntryRoute, signInDestination } from './entryRoute';
+import { clubLoginRoute, marketplaceAuthDestination, resolveEntryRoute, signInDestination } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
 import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
@@ -126,6 +126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastId = useRef(1);
 
   const navigate = useCallback((to: string) => {
+    if (to === '/login') to = clubLoginRoute(routeRef.current, window.location.hostname);
     if (!window.dispatchEvent(new CustomEvent('dangg:before-navigate', { cancelable: true, detail: { to } }))) return;
     const commit = () => {
       if (window.location.hash !== '#' + to) window.history.pushState(null, '', '#' + to);

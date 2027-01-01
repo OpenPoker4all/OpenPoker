@@ -1,7 +1,7 @@
 import { prizeAmount } from '../../lib/tournamentPrizes';
 import { playMoney } from '../../lib/tournamentMoney';
 import './mtt-controls.css';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { addonPillLabel, addonPillOpen, formatReloadPrice } from '../../lib/tourney-reloads';
 import { clockLabel } from '../../game/turnClock';
@@ -9,6 +9,7 @@ import { appLocale } from '../../lib/appLocale';
 
 type Props = {
   tournament: any;
+  tableDealActive: boolean;
   me: any;
   seats: any[];
   userId: number;
@@ -28,11 +29,19 @@ type Props = {
  * - Generalized MTT Final Table ICM Deal / Chop panel
  * - Featured Final Table stack-order seat picker
  */
-export function MttTableControls({ tournament, me, seats, userId, walletKind, serverNow, onNotice, onSocketAddon }: Props) {
+export function MttTableControls({ tournament, tableDealActive, me, seats, userId, walletKind, serverNow, onNotice, onSocketAddon }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   // A top-up keeps its key until the server has answered it, so a retry after a lost response
   // is the same purchase, not a second one.
   const topUpKey = useRef<string | null>(null);
+  const phase = tournament?.deal?.phase;
+  const previousVote = useRef<string | null>(null);
+  useEffect(() => {
+    if (previousVote.current === tournament?.id && phase === 'idle') {
+      onNotice?.('Tournament', 'Deal declined or expired. Play resumes.', 'info');
+    }
+    previousVote.current = phase === 'proposing' ? tournament.id : null;
+  }, [phase, tournament?.id, onNotice]);
   if (!tournament?.id || !me) return null;
 
   const id = tournament.id as string;
@@ -71,16 +80,17 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
   const addonKey = `break-${Number(addonUntil) || 0}`;
   const reserves = Number(me.reserveStacks) || 0;
   const deal = tournament.deal;
-  const showDeal = !tournament.goDealAvailable && (tournament.dealAvailable || deal?.phase === 'proposing' || deal?.dealMade);
+  const dealActive = deal?.phase === 'proposing' || deal?.phase === 'pending' || deal?.dealMade;
+  const showDeal = !tableDealActive && !tournament.goDealAvailable && (dealActive || tournament.dealAvailable);
   const myTurnToPickSeat = !!tournament.fft?.seatPickActive && tournament.fft?.pickQueue?.[0]?.id === userId;
 
   if (!canRebuy && !canAddon && reserves <= 0 && !showDeal && !myTurnToPickSeat) return null;
 
-  const run = async (key: string, fn: () => Promise<any>, okMsg: string) => {
+  const run = async (key: string, fn: () => Promise<any>, okMsg?: string) => {
     setBusy(key);
     try {
       await fn();
-      onNotice?.('Tournament', okMsg, 'info');
+      if (okMsg) onNotice?.('Tournament', okMsg, 'info');
     } catch (e: any) {
       onNotice?.('Tournament', e?.message || 'Action failed', 'error');
     } finally {
@@ -183,7 +193,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
                   type="button"
                   className="mtt-ctrl-btn tone-emerald"
                   disabled={busy !== null || accepted}
-                  onClick={() => void run('deal-acc', () => api.mttDeal(id, 'accept'), 'Deal accepted')}
+                  onClick={() => void run('deal-acc', () => api.mttDeal(id, 'accept'))}
                 >
                   {accepted ? `Accepted (${deal.accepts.length}/${deal.needed})` : 'Accept ICM Split'}
                 </button>
@@ -191,7 +201,7 @@ export function MttTableControls({ tournament, me, seats, userId, walletKind, se
                   type="button"
                   className="mtt-ctrl-btn tone-crimson"
                   disabled={busy !== null}
-                  onClick={() => void run('deal-rej', () => api.mttDeal(id, 'reject'), 'Deal declined — resuming play')}
+                  onClick={() => void run('deal-rej', () => api.mttDeal(id, 'reject'))}
                 >
                   Decline
                 </button>

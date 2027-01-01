@@ -1,3 +1,4 @@
+import { levelText, lobbyBreak } from '../../lib/tournamentInfoBox';
 import { lobbyChange } from '../../lib/tournamentRecovery';
 import { bountyFund, listedPrizePool } from '../../lib/tournamentPrizes';
 import { fieldLabel } from '../../lib/fieldCount';
@@ -98,7 +99,14 @@ function clockChips(value: number) {
 
 function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
-  const late = Boolean(d?.lateReg.open && d.lateReg.endsAt);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!clock) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [!!clock]);
+  const rest = lobbyBreak(d?.breaks, t.break_len_min ?? 5, now);
+  const late = Boolean(d?.lateReg.open && d.lateReg.endsAt && !clock?.pausedAt && !rest?.active);
   if (t.status==='completed') return <div className="tl-finished-award" role="group" aria-label="Tournament finished">
     <span className="tl-finished-stars" aria-hidden="true">✦ ★ ✦</span><img src="/assets/ui/emblems/emblem-trophy.webp" alt=""/><strong>FINISHED</strong>
     {d?.champion ? <b className="tl-champion" translate="no">{d.champion.nick}</b> : <small>Final results</small>}
@@ -111,9 +119,11 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
         <small>{d?.lateReg.open ? 'Late Reg.' : 'Level'}</small>
         <b>{clock.level}</b>
         <span>{clockChips(clock.sb)}/<wbr />{clockChips(clock.bb)}</span>
-        {d?.breaks?.nextBreakAt && <em>{d.breaks.onBreak ? 'Break ends' : 'Break in'} <Countdown to={new Date(d.breaks.breakEndsAt ?? d.breaks.nextBreakAt).toISOString()} /></em>}
+        {rest && !clock.pausedAt && <em>{rest.active ? 'Break ends' : 'Break in'} {formatRemaining(rest.at - now)}</em>}
         {clock.ante > 0 && <small>BB ante {clockChips(clock.ante)}</small>}
-        {!d?.breaks?.onBreak && clock.levelEndsAt && <em>Next <Countdown to={new Date(clock.levelEndsAt).toISOString()} /></em>}
+        {(clock.pausedAt || !rest?.active) && (clock.levelEndsAt || clock.handsToNextLevel) && (
+          <em>{!clock.pausedAt && 'Next '}{levelText({ ...clock, nextBlindAt: clock.levelEndsAt }, now)}</em>
+        )}
       </div>
     );
   }
@@ -226,6 +236,16 @@ export function TournamentLobby(props: Props) {
   const onClose = () => setOpen(false);
   useParticleReveal(open, true, { root: rootRef, node: windowRef, canvas: canvasRef }, finish, revealOriginRect);
   const [d, setD] = useState<TournamentDetail | null>(null);
+  // The registration deadline can fall between polls. Also close late responses
+  // that were captured while entry was still possible.
+  useEffect(() => {
+    const end = d?.lateReg.endsAt;
+    if (!d?.lateReg.open || !end || end - Date.now() > 2_147_483_647) return;
+    const timer = window.setTimeout(() => {
+      setD(current => current === d ? { ...d, lateReg: { ...d.lateReg, open: false } } : current);
+    }, Math.max(0, end - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [d]);
   const [left, setLeft] = useState<LeftTab>('rules');
   const [centre, setCentre] = useState<CentreTab>('info');
   const [right, setRight] = useState<RightTab>('players');

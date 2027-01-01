@@ -23,7 +23,7 @@ import {
 } from '../src/lib/rushPools.ts';
 
 import {
-  ordinal as prizeOrdinal, placeLabel, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPaid, finishPrizeText,
+  ordinal as prizeOrdinal, placeLabel, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPaid, finishPrizeText, finishRefundText,
 } from '../src/lib/tournamentPrizes.ts';
 
 const ctx = (over = {}) => ({
@@ -641,6 +641,8 @@ test('a PKO finish splits the regular prize from the bounties won, as GG does', 
   assert.equal(finishBreakdown({ nick: 'Dan', place: 3, payout: 2000 }, fmt), null, 'no bounty, no split');
   assert.equal(finishBreakdown({ nick: 'Dan', place: 3, payout: 2000, bountyWon: 0 }, fmt), null);
   assert.equal(finishBreakdown({ nick: 'Dan', place: 1, prize: 0, ticket: 'Major', bountyWon: 50 }, fmt), null, 'a seat ticket is not money');
+  assert.equal(finishRefundText({ nick: 'Dan', place: 4, bubbleRefund: 1080 }, fmt), '$1080');
+  assert.equal(finishRefundText({ nick: 'Dan', place: 4, payout: 0 }, fmt), null);
 });
 
 /* ------------------------------ Rush Cash Drop (R4) ------------------------------ */

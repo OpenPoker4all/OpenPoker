@@ -95,7 +95,7 @@ import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
 import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
 import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYOUT_STOP_PX, PAYOUT_TRANSFER_MS, payoutShares, potOffset, stopShort, type PayoutShare } from '../game/payoutMotion';
-import { finishBreakdown, finishPaid, finishPrizeText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, tablePrizeText } from '../lib/tournamentPrizes';
+import { finishBreakdown, finishPaid, finishPrizeText, finishRefundText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, prizeAmount, tablePrizeText } from '../lib/tournamentPrizes';
 import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
 import { cashChips, organizerChipsApi } from '../lib/organizer-chips-api';
 import { appLocale } from '../lib/appLocale';
@@ -141,10 +141,10 @@ type TableState = {
     buyIn?: number;
     /** Places 1-3 from the verified table; null until the first hand draws the Spin. */
     payouts?: number[] | null;
-    finished?: { id: string | number; nick: string; place: number; payout: number }[];
+    finished?: { id: string | number; nick: string; place: number; payout: number; bubbleRefund?: number }[];
     winner: any;
   } | null;
-  tournament?: { nextPayout?:number; nextPayoutJump?:{place:number;amount:number}|null; wholeChips?: boolean; goDealAvailable?:boolean; rebuyOpen?: boolean; addonOpen?: boolean; reloadVia?: 'tournament' | 'socket'; reloadCurrency?: 'PLAY' | 'USD' | null; breakUntil?: number | null; mysteryBattleStage?: string; id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; bountyVariant?: string; progressiveBounty?: boolean; ticket?: string; nextBlindAt?: number | null; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[]; chipLeaders?: (number | string)[] | null; buyin?: number | null; fee?: number | null } | null;
+  tournament?: { nextPayout?:number; nextPayoutJump?:{place:number;amount:number}|null; wholeChips?: boolean; goDealAvailable?:boolean; rebuyOpen?: boolean; addonOpen?: boolean; reloadVia?: 'tournament' | 'socket'; reloadCurrency?: 'PLAY' | 'USD' | null; breakUntil?: number | null; mysteryBattleStage?: string; id?: string | null; name: string; prizePool: number; level: number; winner: any; mode?: string; bounty?: number; bountyVariant?: string; progressiveBounty?: boolean; ticket?: string; nextBlindAt?: number | null; handsToNextLevel?: number; pausedAt?: number; handForHand?: boolean; managed?: boolean; tableIndex?: number; tables?: number; playersLeft?: number | null; payouts?: PayoutRow[]; chipLeaders?: (number | string)[] | null; buyin?: number | null; fee?: number | null } | null;
   straddle?: boolean;
   straddleAsk?: StraddleAsk | null;
   /** Set only for an all-in player being asked how many times to run it. */
@@ -593,10 +593,19 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       }
       ws.send(JSON.stringify({ type: 'join_table', tableId, buyin, observe: watching, rejoin, ...(quotedRake && !watching ? { quotedRake } : {}), ...(spinInsurance && !watching ? {spinInsurance:true} : {}), seat: seatParam != null ? Number(seatParam) : null, waitForBlinds: joinWaitRef.current, statePatches: true }));
     };
+    let ownFinish = false;
     ws.onmessage = (ev) => {
       if (wsRef.current !== ws) return;
       let msg: any;
       try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'tournament_finish' && msg.tableId === tableId && !observe && String(msg.finish?.id) === userKey) {
+        ownFinish = true;
+        clearSeatedHere(tableId);
+        setOpeningTable(null);
+        setTourneyWin({ ...msg.finish, prize: msg.finish.payout, tournamentId: msg.tournamentId });
+        void refreshUser();
+        return;
+      }
       if (msg.type === 'tournament_cancelled' && msg.tableId === tableId) {
         leftTable.current = true;
         everJoined.current = false;
@@ -692,6 +701,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         });
         followMove(msg.tableId, msg.stack);
       } else if (msg.type === 'table_break' || (msg.type === 'event' && msg.event?.type === 'table_break')) {
+        if (ownFinish) return;
         const tournamentId = stateRef.current?.tournament?.id;
         // `observe` comes from the URL, so it is stable inside this closure.
         if (observe && tournamentId) {
@@ -1011,12 +1021,12 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       if (ws) {
         ws.onmessage = null;
         ws.onclose = null;
-        if (ws.readyState === 1) {
+        // Navigation disconnects a tournament seat. Only the confirmed Leave action forfeits it.
+        if (ws.readyState === 1 && !stateRef.current?.tournament && !tableId.startsWith('tourney-')) {
           ws.send(JSON.stringify({ type: 'leave_table', tableId }));
           window.setTimeout(() => ws.close(), 100);
         } else ws.close();
       }
-      // Leaving the page in the app (not a reload, which runs no cleanup) ends this tab's seat.
       clearSeatedHere(tableId);
     };
   }, [connect, tableId, userKey]);
@@ -1749,7 +1759,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
             : <span className="pill topbar-rake" title="Cash-table rake is burned on every raked pot after the flop">Rake {state.rakePercent}% burned · Cap {Math.max(1, Math.round(state.rakeCap / 100)).toLocaleString(appLocale())} Play/hand</span>
         )}
         {state?.spin && (state.spin.payoutModel === 'pooled' ? <span className="pill" style={{ color: '#ffd98a' }}>Pooled prize {cashChips(state.spin.prize || (state.spin.entryTotal || 0) - (state.spin.rakeAmount || 0))} · Rake {state.spin.rakePercent}%</span> : state.spin.multiplier ? <span className="pill" style={{ color: '#ffd98a' }}>Spin {state.spin.multiplier}x · {spinChips(state.spin.prize)}</span> : null)}
-        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''}{freerollWithoutPool(state.tournament, state.tournament.prizePool) ? '' : ` · Prize ${tablePrizeText(state.tournament, prizeKind, playMoney)}`}</span>}
+        {state?.tournament && <span className={state.tournament.mysteryBattleStage ? 'pill' : 'pill tt-topbar-status'} style={{ color: '#ffd98a' }}>{state.tournament.mysteryBattleStage ? ({rush:'Rush',shootout:'Last-seat shootout',final:'Final table'} as Record<string,string>)[state.tournament.mysteryBattleStage]+' · ' : ''}Level {state.tournament.level}{state.tournament.pausedAt ? ' · Paused' : state.tournament.nextBlindAt ? ` · ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000 / 60))}m ${Math.max(0, Math.floor((state.tournament.nextBlindAt - now) / 1000) % 60).toString().padStart(2, '0')}s` : ''}{freerollWithoutPool(state.tournament, state.tournament.prizePool) ? '' : ` · Prize ${tablePrizeText(state.tournament, prizeKind, playMoney)}`}</span>}
         {state?.tournament && (state.tournament.tables || 1) > 1 && (
           <span className="pill tt-title-dup" style={{ color: '#ffd98a' }}>
             Table {state.tournament.tableIndex || 1}/{state.tournament.tables}
@@ -1885,9 +1895,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         </div>
       )}
 
-      {state?.tournament?.goDealAvailable && state.tournament.id && user && !observing && <GoDealPanel key={state.tournament.id} event={state.tournament.id} userId={user.id}/>}
+      {state?.tournament?.goDealAvailable && !state.icmDeal && state.tournament.id && user && !observing && <GoDealPanel key={state.tournament.id} event={state.tournament.id} userId={user.id}/>}
       {state?.tournament?.id && user && me && !observing && (
         <MttTableControls
+          tableDealActive={!!state.icmDeal}
           tournament={state.tournament}
           me={me}
           seats={state.players || []}
@@ -2256,7 +2267,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         {state?.flipBurn && <div role="group" aria-label="Burn one card">Burn one card: {me?.cards?.map((card,index) =>
           <button key={index} onClick={() => send({type:'flip_burn',tableId,index,handNo:state.handNo})}>{card}</button>)}</div>}
         {state?.canDeal && <button onClick={() => send({type:'deal_request',tableId})}>Propose ICM deal</button>}
-        {state?.icmDeal && <div role="status">ICM {state.icmDeal.status === 'made' ? 'deal made' : 'deal'}: {chip(state.icmDeal.amount)} for you · {chip(state.icmDeal.reserve)} for the title
+        {state?.icmDeal && <div role="status">ICM {state.icmDeal.status === 'made' ? 'deal made' : 'deal'}: {prizeAmount(state.icmDeal.amount, prizeKind, playMoney)} for you · {prizeAmount(state.icmDeal.reserve, prizeKind, playMoney)} for the title
           {state.icmDeal.status === 'voting' && <>{' · '}{Math.max(0,Math.ceil((state.icmDeal.endsAt-serverNow)/1000))}s
             {!state.icmDeal.accepted && <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:true})}>Accept</button>}
             <button onClick={() => send({type:'deal_vote',tableId,id:state.icmDeal!.id,accept:false})}>Decline</button></>}
@@ -2506,8 +2517,13 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           <div className="spin-title">{finishTitle(tourneyWin.place)}</div>
           <div style={{ fontSize: 60, margin: '10px 0' }}>{!tourneyWin.place || tourneyWin.place === 1 ? '🏆' : '🏅'}</div>
           <div className="spin-prize">{tourneyWin.nick}{finishPaid(tourneyWin) && <> wins <b>{finishPrizeText(tourneyWin, (n) => finishMoneyText(state, tourneyWin, n))}</b></>}</div>
-          {(() => { const split = finishBreakdown(tourneyWin, (n) => wholeChipEvent(state, tourneyWin) ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={!wholeChipEvent(state, tourneyWin) ? undefined : state?.walletKind === 'organizer_chips' ? 'Cash Chips' : 'Play Money'} /> : null; })()}
+          {(() => { const split = finishBreakdown(tourneyWin, (n) => wholeChipEvent(state, tourneyWin) ? Number(n).toLocaleString(appLocale()) : playMoney(n)); return split ? <FinishPrizeSplit split={split} unit={!wholeChipEvent(state, tourneyWin) ? undefined : state?.walletKind === 'organizer_chips' || tourneyWin.chipEconomy ? 'Cash Chips' : 'Play Money'} /> : null; })()}
+          {(() => {
+            const refund = finishRefundText(tourneyWin, amount => finishMoneyText(state, tourneyWin, amount));
+            return refund && <div className="spin-sub">Bubble protection refund · {refund}</div>;
+          })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
+          {tourneyWin.tournamentId && <button className="btn btn-dark" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.tournamentId))}>View standings</button>}
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>
         </div>
       )}
@@ -2662,7 +2678,11 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
             <div className="modal-head"><h3>Leave the table?</h3></div>
             <div className="modal-body">
               <p style={{ margin: 0, color: '#bbb' }}>
-                Your remaining stack will be returned to your balance. If you are in a hand, you will fold.
+                {state?.tournament
+                  ? state.tournament.progressiveBounty
+                    ? 'You will sit out and continue paying blinds. Your stack will not be refunded.'
+                    : 'Leaving forfeits your tournament entry and remaining chips. You will not receive a refund.'
+                  : 'Your remaining stack will be returned to your balance. If you are in a hand, you will fold.'}
               </p>
             </div>
             <div className="modal-foot">

@@ -58,3 +58,15 @@ test('the table snapshot carries when late registration closes', () => {
   const source = readFileSync(new URL('./table.js', import.meta.url), 'utf8');
   assert.match(source, /registrationClosesAt: this\.tournament\.registrationClosesAt \?\? null/);
 });
+
+test('the lobby crosses both break boundaries without waiting for another server poll', async () => {
+  const { lobbyBreak } = await import('../src/lib/tournamentInfoBox.ts');
+  const scheduled = { onBreak: false, nextBreakAt: now, breakEndsAt: null };
+  const expected = { active: true, at: now + 60_000 };
+  assert.deepEqual(lobbyBreak(scheduled, 1, now - 1), { active: false, at: now });
+  assert.deepEqual(lobbyBreak(scheduled, 1, now), expected);
+  const active = { onBreak: true, nextBreakAt: null, breakEndsAt: expected.at };
+  assert.deepEqual(lobbyBreak(active, 1, expected.at - 1), expected);
+  assert.equal(lobbyBreak(active, 1, expected.at), null);
+  assert.equal(lobbyBreak(scheduled, 1, expected.at), null);
+});

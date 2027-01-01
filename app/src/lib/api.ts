@@ -643,7 +643,7 @@ export interface TournamentDetail {
   breaks?: { onBreak: boolean; nextBreakAt: number | null; breakEndsAt: number | null };
   structure: BlindLevel[];
   lateReg: { full: boolean; minutes: number; endsAt: number | null; closesAtLevel: number | null; open: boolean };
-  clock: (Blinds & { level: number; next: (Blinds & { level: number }) | null; levelEndsAt: number | null; minutes: number }) | null;
+  clock: (Blinds & { level: number; next: (Blinds & { level: number }) | null; levelEndsAt: number | null; pausedAt?: number; handsToNextLevel?: number; minutes: number }) | null;
   players: TournamentPlayer[];
   playersPage?: {total:number;matched:number;offset:number;limit:number;hasMore:boolean;snapshot:string};
   stacks: { starting: number; largest: number; average: number; smallest: number } | null;

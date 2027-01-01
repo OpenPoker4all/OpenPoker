@@ -35,6 +35,7 @@ test('a table shows hundredths as Play Money and whole Play Money with the unit'
 test('an organizer event is whole Cash Chips, not a hundredth of them', () => {
   const organizer = { walletKind: 'organizer_chips', tournament: { wholeChips: true } };
   assert.equal(tablePrizeText({ payouts: [], prizePool: 4000 }, 'organizer_chips', playMoney), '4,000 Cash Chips');
+  assert.equal(finishMoneyText(null, { chipEconomy: true }, 4000), '4,000 Cash Chips');
   assert.equal(finishMoneyText(organizer, {}, 4000), '4,000 Cash Chips');
   assert.equal(finishMoneyText(whole, {}, 4000), '4,000 Play Money');
   assert.equal(finishMoneyText(cents, { playChips: true }, 4000), '40.00');

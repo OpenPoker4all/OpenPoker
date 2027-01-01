@@ -44,6 +44,12 @@ test('late registration closes late_reg minutes after the start, during the matc
   assert.equal(lateRegistration(base, START + 91 * 60000).open, false);
 });
 
+test('a locked final-table deal closes the lobby entry action immediately', () => {
+  const room = { dealLocksPool: () => true, alivePlayers: () => [], flightState: () => [] };
+  const lobby = tournamentLobby({ t: { ...base, status: 'running' }, room, now: START + 10 * 60000 });
+  assert.equal(lobby.lateReg.open, false);
+});
+
 test('a registering event lists its registrants at the starting stack', () => {
   const lobby = tournamentLobby({
     t: base, room: null, now: START - 60000,
@@ -188,4 +194,56 @@ test("the lobby states an event's minimum field, an organizer satellite's includ
   assert.equal(tournamentLobby({ t: base, room: null, now: START - 60000 }).minPlayers, 2);
   const sat = { ...base, mode: 'SATELLITE', owner_id: 7, buyin: 100, target_buyin: 1100 };
   assert.equal(tournamentLobby({ t: sat, room: null, now: START - 60000 }).minPlayers, 11);
+});
+
+test('the legacy table vote closes entry for its entire lifetime', () => {
+  for (const status of ['voting', 'settling', 'made']) {
+    const room = { ...fakeRoom(), deal: { status } };
+    const lobby = tournamentLobby({ t: { ...base, status: 'running' }, room, now: START + 10 * 60000 });
+    assert.equal(lobby.lateReg.open, false, status);
+  }
+  assert.equal(lateRegistration(base, START + 90 * 60000).open, false);
+});
+
+test('the lobby uses the synchronized break instead of starting another break relative to kickoff', () => {
+  const t = { ...base, status: 'running', payout_curve: 'gg', start_at: new Date(START + 15 * 60000).toISOString(),
+    break_every_min: 60, break_len_min: 5, break_sync_min: 55 };
+  const at = minute => tournamentLobby({ t, room: fakeRoom(), now: START + minute * 60000 }).breaks;
+  assert.equal(at(54).nextBreakAt, START + 55 * 60000);
+  assert.equal(at(56).onBreak, true);
+  assert.equal(at(56).breakEndsAt, START + 60 * 60000);
+  assert.equal(at(71).onBreak, false);
+});
+
+test('the lobby clock distinguishes hand levels and operator pauses from timed levels', () => {
+  const room = fakeRoom();
+  const clock = () => tournamentLobby({ t: { ...base, status: 'running' }, room, now: START + 20 * 60000 }).clock;
+  room.tournament.adminPaused = true;
+  room.tournament.adminPausedAt = START + 18 * 60000;
+  assert.equal(clock().pausedAt, room.tournament.adminPausedAt);
+  room.tournament.adminPaused = false;
+  room.tournament.levelEveryHands = 10;
+  room.tournament.levelHandBase = 20;
+  room.flights = [{ id: 'final' }];
+  room.ops = { table: () => ({ handNo: 29 }) };
+  assert.equal(clock().levelEndsAt, null);
+  assert.equal(clock().handsToNextLevel, 1);
+});
+
+test('a future synchronized event never advertises a break before it starts', () => {
+  const before = (minute, now) => tournamentLobby({
+    t: { ...base, start_at: new Date(START + minute * 60000).toISOString(),
+      payout_curve: 'gg', break_every_min: 60, break_len_min: 5, break_sync_min: 55 },
+    room: null, now: START + now * 60000,
+  });
+  for (const now of [10, 56]) {
+    const later = before(80, now);
+    assert.equal(later.breaks.onBreak, false);
+    assert.equal(later.breaks.nextBreakAt, START + 115 * 60000);
+    assert.equal(later.nextBreak.startAt, later.breaks.nextBreakAt);
+  }
+  const inside = before(57, 10);
+  assert.equal(inside.breaks.onBreak, false);
+  assert.equal(inside.breaks.nextBreakAt, START + 57 * 60000);
+  assert.equal(inside.nextBreak.endAt, START + 60 * 60000);
 });

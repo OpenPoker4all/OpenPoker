@@ -18,11 +18,13 @@ test('a blocked prize cannot announce a winner or increase the stack on retries'
       assert.equal(made.status,200);
     }
     const players = [];
+    const tokens = new Map();
     let token;
     for (let seat=0; seat<4; seat++) {
       const nick = 'Shared'+seat;
       const user = (await srv.post('/api/auth/register',{body:{login:nick,nick,password:'fixture-only-123'}})).data;
       token ??= user.token;
+      tokens.set(user.user.id, user.token);
       for (const id of ids) assert.equal((await srv.post('/api/tournaments/'+id+'/register',{token:user.token})).status,200);
       players.push({id:user.user.id, seat, stack:seat===0 ? 1000 : 0, nick});
     }
@@ -65,5 +67,18 @@ test('a blocked prize cannot announce a winner or increase the stack on retries'
     assert.equal(returned.state.tournament.winner.id, players[0].id);
     assert.equal(returned.state.tournament.winner.prize, 294);
     assert.equal(await srv.balance(token),before+588);
+    // A rejoining finalist sees only their own result, even if the table has ended.
+    const finishes = db.prepare("SELECT user_id, amount FROM transactions WHERE tournament_id='audit-east' AND kind='tourney_payout' ORDER BY amount DESC").all();
+    assert.equal(finishes.length, 3);
+    for (const { user_id, amount } of finishes) {
+      await socket.close();
+      socket = srv.socket(tokens.get(user_id));
+      await socket.opened;
+      socket.send({type:'join_table',tableId:'tourney-audit-east',rejoin:true});
+      const result = await socket.next(m => m.type === 'tournament_finish', 2000);
+      assert.equal(result.finish.id, user_id);
+      assert.equal(result.finish.payout, amount);
+      assert.ok(amount ? result.finish.place === 2 : result.finish.place > 2);
+    }
   } finally { await socket?.close(); db.close(); await srv.stop(); }
 });
