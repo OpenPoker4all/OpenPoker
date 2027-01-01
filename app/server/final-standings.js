@@ -55,6 +55,7 @@ export function standingsOf(room, winners = []) {
   for (const winner of winners) {
     const ticket = winner.ticket ?? (champion ? ticketAt(1) : undefined);
     add(winner, { rank: champion ? 1 : null, ...(champion ? {} : { finish: 'Qualified' }),
+      ...(winner.carriedStack ? { carriedStack: winner.carriedStack } : {}),
       payout: finishAmount(room, winner.id, winner.prize), ...(ticket ? { ticket } : {}) });
   }
   for (const finish of [...(room.finished || [])].sort((a, b) => a.place - b.place)) {
@@ -76,7 +77,8 @@ export function saveFinalStandings(db, room, { winners = [], isBot = () => false
   const deal = !!(room.deal?.status === 'made' || room.goDeal?.completed
     || players.some((player) => mttDealAward(room.mttDeal, player.id) != null));
   const result = {
-    players: players.map(({ id, nick, rank, finish, payout, ticket }) => ({ id, nick, rank, payout,
+    players: players.map(({ id, nick, rank, finish, payout, ticket, carriedStack }) => ({ id, nick, rank, payout,
+      ...(carriedStack ? { carriedStack } : {}),
       ...(bounties ? { bounty: bounties.get(id) ?? 0 } : {}),
       ...(finish ? { finish } : {}), ...(ticket ? { ticket } : {}) })),
     payouts: room.deal?.status === 'made'
@@ -138,7 +140,7 @@ export function keepFinalStandings(db, room, options = {}) {
   const winnersFor = {
     persistWinner: ({ playerId, nick, prize }) => [{ id: playerId, nick, prize, place: 1 }],
     persistSatelliteWinners: ({ winners }) => winners.map(({ id, nick, prize, ticket }) => ({ id, nick, prize, ticket })),
-    onDay1Conclude: ({ qualifiers }) => (qualifiers || []).map(({ id, nick }) => ({ id, nick })),
+    onDay1Conclude: ({ qualifiers }) => (qualifiers || []).map(({ id, nick, stack }) => ({ id, nick, carriedStack: stack })),
     closeTargetSatellite: () => [],
     closeAbandoned: () => [],
   };

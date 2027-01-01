@@ -25,6 +25,7 @@
   text-shadow: 0 1px 0 #5a3208, 0 0 8px #000c, 0 0 12px #ffb83b99; white-space: nowrap; pointer-events: none;
   animation: seat-bounty-gain 2s ease-out both;
 }
+.seat-bounty-gain small { display: block; text-align: center; font-size: 11px; font-weight: 700; }
 @keyframes seat-bounty-gain {
   0% { opacity: 0; transform: translate(-50%, 8px) scale(.7); }
   15% { opacity: 1; transform: translate(-50%, 0) scale(1.12); }

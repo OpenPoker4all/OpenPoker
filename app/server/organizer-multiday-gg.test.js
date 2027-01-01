@@ -162,6 +162,7 @@ test('organizers can host GG phased multi-day events, add Day 1 flights, and qua
     const db = new DatabaseSync(join(srv.dataDir, 'ggpoker.db'));
     db.exec('PRAGMA busy_timeout = 5000');
     try {
+      db.prepare("UPDATE tournaments SET status='completed' WHERE id IN (?,?)").run(day1.id, day1b.data.id);
       recordPhaseQualifier(db, {
         phaseGroup: finalDay.phase_group,
         sourceTournamentId: day1.id,

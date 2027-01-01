@@ -222,7 +222,7 @@ export const adminOwnerApi = {
   sundayCrownPublish: () => req<{ ok: boolean }>('/api/admin/sunday-crown/publish', { method: 'POST', body: '{}' }),
 
   // Stuck Flow Resolution
-  stuckResolveBuyback: (id: string, resolution: 'confirm_paid' | 'return_to_requester', reason: string) =>
+  stuckResolveBuyback: (id: string, resolution: 'paid' | 'refund', reason: string) =>
     req<any>(`/api/admin/marketplace/chips/buybacks/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ resolution, reason }) }),
   stuckInspectTournament: (id: string) =>
     req<any>(`/api/admin/marketplace/chips/tournaments/${encodeURIComponent(id)}`),

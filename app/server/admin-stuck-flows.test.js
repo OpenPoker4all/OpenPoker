@@ -17,7 +17,7 @@ function seededDb() {
     CREATE TABLE organizer_chip_spin_rounds (id TEXT, table_id TEXT, state TEXT, entry_total INTEGER, created_at TEXT, committed_at TEXT);
     CREATE TABLE tournaments (id TEXT, name TEXT, owner_id INTEGER, entrants INTEGER, start_at TEXT, status TEXT, chip_economy INTEGER, run_id TEXT NOT NULL DEFAULT 'run-shown');
     CREATE TABLE organizer_chip_sessions (session_id TEXT, organizer_id INTEGER, user_id INTEGER, table_id TEXT, held INTEGER, status TEXT, opened_at TEXT);
-    CREATE TABLE organizer_chip_buybacks (id TEXT, organizer_id INTEGER, requester_id INTEGER, chips INTEGER, state TEXT, updated_at TEXT);
+    CREATE TABLE organizer_chip_buybacks (id TEXT, organizer_id INTEGER, requester_id INTEGER, chips INTEGER, state TEXT, processing_at TEXT, updated_at TEXT);
     CREATE TABLE organizer_session_credits (id TEXT, organizer_id INTEGER, user_id INTEGER, amount INTEGER, state TEXT, updated_at TEXT);
     CREATE TABLE organizer_funding_requests (id TEXT, organizer_id INTEGER, user_id INTEGER, amount INTEGER, state TEXT, checkout_started INTEGER, updated_at TEXT);
   `);
@@ -31,8 +31,8 @@ function seededDb() {
     ['p-late', 'Play late', 1, 1, old, 'registering', 0]);
   ins('INSERT INTO organizer_chip_sessions VALUES (?,?,?,?,?,?,?)',
     ['s-old', 2, 5, 't9', 400, 'open', old], ['s-new', 2, 6, 't9', 400, 'open', fresh], ['s-closed', 2, 7, 't9', 0, 'closed', old]);
-  ins('INSERT INTO organizer_chip_buybacks VALUES (?,?,?,?,?,?)',
-    ['b-reported', 2, 5, 1000, 'reported', old], ['b-paid', 2, 5, 1000, 'paid', old], ['b-new', 2, 5, 1000, 'requested', fresh]);
+  ins('INSERT INTO organizer_chip_buybacks VALUES (?,?,?,?,?,?,?)',
+    ['b-reported', 2, 5, 1000, 'reported', null, old], ['b-paid', 2, 5, 1000, 'paid', null, old], ['b-accepted', 2, 5, 1000, 'requested', old, old], ['b-pending', 2, 5, 1000, 'requested', null, old], ['b-new', 2, 5, 1000, 'requested', null, fresh]);
   ins('INSERT INTO organizer_session_credits VALUES (?,?,?,?,?,?)', ['c-active', 2, 5, 500, 'active', old], ['c-paid', 2, 5, 500, 'paid', old]);
   ins('INSERT INTO organizer_funding_requests VALUES (?,?,?,?,?,?,?)',
     ['f-offered', 2, 5, 900, 'offered', 1, old], ['f-no-checkout', 2, 5, 900, 'offered', 0, old]);
@@ -50,10 +50,12 @@ test('each group reports only the rows that are stuck', () => {
   assert.deepEqual(ids(groups.chipEventsPastStart), ['e-late']);
   assert.equal(groups.chipEventsPastStart[0].run_id, 'run-shown', 'a row with Cancel & refund carries its run');
   assert.deepEqual(ids(groups.openChipSessions, 'session_id'), ['s-old']);
-  assert.deepEqual(ids(groups.waitingBuybacks), ['b-reported']);
+  assert.deepEqual(ids(groups.waitingBuybacks), ['b-reported', 'b-accepted', 'b-pending']);
+  assert.ok(groups.waitingBuybacks[1].processing_at);
+  assert.equal(groups.waitingBuybacks[2].processing_at, null);
   assert.deepEqual(ids(groups.openSessionCredits), ['c-active']);
   assert.deepEqual(ids(groups.offeredFunding), ['f-offered']);
-  assert.equal(total, 8);
+  assert.equal(total, 10);
 });
 
 test('Play Money events running for more than 12 hours are listed and marked as Play Money', () => {
@@ -94,4 +96,14 @@ test('the admin route, the Cash Chip cancel and the panel are wired', () => {
   assert.match(server, /const \{ refunded \} = organizerChipEvents\.cancelEvent\(\{ organizerId: t\.owner_id, tournamentId: id \}\);/);
   const admin = readFileSync(new URL('../src/pages/Admin.tsx', import.meta.url), 'utf8');
   assert.match(admin, /\{section === 'stuck' && <AdminStuckFlows \/>\}/);
+});
+
+test('both Admin panels offer only supported decisions for each buyback state', async () => {
+  const { buybackActions } = await import('../src/lib/buybackActions.ts');
+  for (const state of ['reported', 'disputed']) {
+    assert.deepEqual(buybackActions({ state }).map(a => [a.label, a.resolution]),
+      [['Confirm paid', 'paid'], ['Return chips', 'refund']]);
+  }
+  assert.deepEqual(buybackActions({ state: 'requested', processing_at: '2026-01-05' }).map(a => a.resolution), ['refund']);
+  for (const state of ['requested', 'paid', 'rejected']) assert.deepEqual(buybackActions({ state }), []);
 });

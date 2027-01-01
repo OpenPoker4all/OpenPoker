@@ -27,8 +27,8 @@ import { pkoSeatKnockout, hudModeLabel, hudBounty } from '../src/lib/seatBounty.
 
 test('a progressive knockout is shown on the winner seat, with the cash half as the gain', () => {
   const evt = { type: 'bounty', winnerId: 7, amount: 62, bountyAdd: 63, playChips: true };
-  assert.deepEqual(pkoSeatKnockout(evt, 'play_money', money), { winnerId: 7, cashLabel: '62', bountyAdd: 63 });
-  assert.deepEqual(pkoSeatKnockout({ ...evt, playChips: false }, 'cash', money), { winnerId: 7, cashLabel: 'USD 0.62', bountyAdd: 63 });
+  assert.deepEqual(pkoSeatKnockout(evt, 'play_money', money), { winnerId: 7, cashLabel: '62', bountyAdd: 63, cash: 62, knockouts: [''] });
+  assert.deepEqual(pkoSeatKnockout({ ...evt, playChips: false }, 'cash', money), { winnerId: 7, cashLabel: 'USD 0.62', bountyAdd: 63, cash: 62, knockouts: [''] });
 });
 
 test('Mystery and fixed bounties keep their own reveal', () => {
@@ -48,4 +48,16 @@ test('the HUD names a progressive knockout PKO and shows the hero their own boun
   assert.deepEqual(hudBounty(pko, undefined), { label: 'Bounty', value: 500 });
   assert.deepEqual(hudBounty({ mode: 'BOUNTY', bounty: 500 }, 812), { label: 'Bounty', value: 500 });
   assert.equal(hudBounty({ mode: 'NLH' }, 0), null);
+});
+
+test('simultaneous knockouts show all the cash and the count at the winning seat', () => {
+  let gain;
+  for (const nick of ['Ana','Bo','Cy','Di']) {
+    gain = pkoSeatKnockout({ winnerId: 7, amount: 250, bountyAdd: 250, bustedNick: nick }, 'play_money', money, gain);
+  }
+  assert.equal(gain.cashLabel, '1,000');
+  assert.deepEqual(gain.knockouts, ['Ana','Bo','Cy','Di']);
+  const other = pkoSeatKnockout({ winnerId: 8, amount: 90, bountyAdd: 91 }, 'cash', money, gain);
+  assert.equal(other.cashLabel, 'USD 0.90');
+  assert.equal(other.knockouts.length, 1);
 });

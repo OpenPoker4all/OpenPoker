@@ -1,9 +1,9 @@
 import { playMoney } from '../../lib/tournamentMoney';
-import { seatBountyLabel } from '../../lib/seatBounty';
+import { seatBountyLabel, type PkoSeatKnockout } from '../../lib/seatBounty';
 import './seat-bounty.css';
 
 /** A knockout this seat just won: `id` restarts the animation, `cashLabel` is the cash half. */
-export type SeatKnockoutFx = { id: number; cashLabel: string };
+export type SeatKnockoutFx = PkoSeatKnockout & { id: number };
 
 /**
  * The player's current knockout bounty, as a plaque on top of their avatar. After a progressive
@@ -16,6 +16,10 @@ export function SeatBounty({ seat, walletKind, knockout }: {
   if (!label) return null;
   return <>
     <span key={knockout?.id ?? 'plaque'} className={knockout ? 'seat-bounty seat-bounty--won' : 'seat-bounty'} aria-label={`Bounty ${label}`}>{label}</span>
-    {knockout && <span key={`gain-${knockout.id}`} className="seat-bounty-gain" role="status">+{knockout.cashLabel}</span>}
+    {knockout && <span key={`gain-${knockout.id}`} className="seat-bounty-gain" role="status"
+      aria-label={`+${knockout.cashLabel} · ${knockout.knockouts.length} KO · ${knockout.knockouts.join(', ')}`}>
+      +{knockout.cashLabel}
+      {knockout.knockouts.length > 1 && <small>{knockout.knockouts.length} KOs</small>}
+    </span>}
   </>;
 }
