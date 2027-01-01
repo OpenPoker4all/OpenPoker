@@ -87,30 +87,6 @@ export function isPhone(): boolean {
   return window.matchMedia('(max-width: 900px) and (pointer: coarse)').matches;
 }
 
-export function installPending(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (isStandalone()) {
-    localStorage.removeItem(PENDING_KEY);
-    return false;
-  }
-  return localStorage.getItem(PENDING_KEY) === '1' && localStorage.getItem(SKIPPED_KEY) !== '1';
-}
-
-/** Called right after a new account is created on a phone. */
-export function markInstallPending(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(PENDING_KEY, '1');
-  localStorage.removeItem(SKIPPED_KEY);
-  emit();
-}
-
-export function skipInstall(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(PENDING_KEY);
-  localStorage.setItem(SKIPPED_KEY, '1');
-  emit();
-}
-
 export function completeInstall(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(PENDING_KEY);

@@ -186,7 +186,7 @@ export function ClubCasinoSite({ slug }: { slug: string }) {
   const quickKnock = async () => {
     if (!casino || joinBusy) return;
     if (!user || user.is_guest) {
-      navigate(`/login?returnTo=${encodeURIComponent(`c/${casino.slug}`)}`);
+      navigate(`/login?form=register&returnTo=${encodeURIComponent(`c/${casino.slug}`)}`);
       return;
     }
     setJoinBusy(true);

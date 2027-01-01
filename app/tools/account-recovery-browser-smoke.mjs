@@ -52,6 +52,20 @@ try {
     await page.type(selector, value);
     assert.equal(await page.$eval(selector, (input) => input.value), value);
   };
+  // A free Club request asks for an account, without sending a request or looping through guest play.
+  await open('/login?returnTo=c%2Fplayers-room&form=register', null, 320, 'ReturningPlayer');
+  await page.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true });
+  await page.waitForSelector('#signup-name-rule');
+  assert.match(await page.$eval('.login2-cta', el => el.textContent), /return to club/i);
+  assert.equal(await page.$eval('.login2-cta', el => el.getBoundingClientRect().bottom <= innerHeight), true);
+  assert.equal(await page.$('#login-email'), null);
+  await page.type('#login-id', 'Jo');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.$eval('#login-id', el => el.getAttribute('aria-invalid')), 'true');
+  await press('Back to club');
+  await page.waitForFunction(() => location.hash === '#/c/players-room');
+  await page.browserContext().close();
+
   const credentials = () => page.$$eval('#login-id,#login-password', fields => fields.map(field => field.value));
   for (const [width, route] of [[390, '/login'], [1280, '/login?form=register']]) {
     await open(route, null, width, 'ReturningPlayer');
@@ -136,6 +150,8 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `sign-up code fits at ${width}px`);
     await press('I have saved it, continue');
     await page.waitForFunction(() => !document.querySelector('.signup-recovery'), { polling: 100 });
+    assert.equal(await page.$('.install-screen, .welcome-screen'), null, 'registration never blocks play on installation or a welcome dialog');
+    if (width === 390) await page.waitForSelector('.mg');
     if (from.includes('marketplace')) assert.equal(await page.evaluate(() => location.hash), '#/marketplace');
     const back = await srv.post('/api/auth/recover', { body: { login: name, code: first, password: NEW } });
     assert.equal(back.status, 200, JSON.stringify(back.data));
