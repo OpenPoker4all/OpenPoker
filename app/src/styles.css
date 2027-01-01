@@ -1022,7 +1022,6 @@ body.electron .app-window { transform: none !important; border-radius: 11px; }
   .toasts { bottom: calc(70px + var(--safe-bottom)); }
 }
 
-.welcome-screen,
 .reconnect-screen {
   position: fixed;
   inset: 0;
@@ -1483,3 +1482,14 @@ button, a, [role="button"], summary { -webkit-tap-highlight-color: transparent; 
 /* Stakes and table sizes ("10 / 20", "6-Max", "500 - 2K") read left to right in Arabic too. */
 [dir="rtl"] :is(.lob-num, .lob-size, .mt-stakes, .mt-chip, .ms-stakes b, .ms-meta > span:first-child, .side-table-meta i, .buyin-range b) { direction: ltr; unicode-bidi: isolate; }
 [dir="rtl"] .ms-stakes b { text-align: right; }
+
+.welcome-tips-inline { margin: 12px auto; color: #ffe2a2; }
+.welcome-tips-inline summary { padding: 12px; cursor: pointer; }
+.login2-input:has([aria-invalid="true"]) { border-color: #ff9988; }
+.login2-field:has([aria-invalid="true"]) .login2-rule { color: #ffb6a8; }
+@media (max-width: 760px) {
+  .login2-form:has(.login2-register) .login2-hero { display: none; }
+  .login2-register .login2-head h2 { display: none; }
+  .login2-register .login2-head { margin: 8px 0; }
+  .login2-register .login2-cta { min-height: 48px; height: auto; font-size: 15px; white-space: normal; }
+}

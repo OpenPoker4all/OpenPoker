@@ -10,7 +10,7 @@ import { restoreAccountSettings } from './settingsStore';
 import { landingRoute } from './phoneNav';
 import { clubLoginRoute, marketplaceAuthDestination, resolveEntryRoute, signInDestination } from './entryRoute';
 import { isPhoneLayout } from './useIsPhone';
-import { completeInstall, installPending, isPhone, isStandalone, markInstallPending, skipInstall, subscribeInstall } from './install';
+import { isStandalone } from './install';
 import { isPrizeEvent, prizeToast } from './prizeToast';
 import { campaignToast, isCampaignPrize } from './campaigns-api';
 import { isTournamentStarted, tournamentStartedToast } from './tournamentStartedToast';
@@ -65,9 +65,6 @@ type AppState = {
   splashDone: boolean;
   meta: { online: number; jackpot: number };
   demoAccount: boolean;
-  installGate: boolean;
-  finishInstall: () => void;
-  dismissInstall: () => void;
   authOffline: boolean;
   firstLaunch: boolean;
   dismissFirstLaunch: () => void;
@@ -104,8 +101,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [guest, setGuest] = useState(() => typeof window !== 'undefined' && enteredThisSession() && localStorage.getItem('ggpoker.guest') === '1');
   const [demoAccount, setDemoAccount] = useState(false);
-  // Pending install from an earlier visit (account created but app not added).
-  const [installGate, setInstallGate] = useState(() => installPending());
   // True when the app started with a saved session but the server could not be
   // reached; keeps the token instead of dumping the player on the login screen.
   const [authOffline, setAuthOffline] = useState(false);
@@ -402,36 +397,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [toast]);
 
-  // Sign-up already sent the player to their page; the install step only covers it. Closing the
-  // step reveals that page (or one they opened since). Only the sign-in screen goes to the landing.
-  const leaveInstall = useCallback(() => {
-    setInstallGate(false);
-    if (currentRoute().split('?')[0] === '/login') navigate(landing());
-  }, [navigate]);
-
-  const finishInstall = useCallback(() => {
-    completeInstall();
-    leaveInstall();
-  }, [leaveInstall]);
-
-  const dismissInstall = useCallback(() => {
-    skipInstall();
-    leaveInstall();
-  }, [leaveInstall]);
-
   const dismissFirstLaunch = useCallback(() => {
     localStorage.setItem('ggpoker.welcomeSeen', '1');
     setFirstLaunch(false);
   }, []);
-
-  // `appinstalled` (Android) or launching from the home-screen icon closes the
-  // gate even if it was triggered outside this screen.
-  useEffect(() => {
-    if (!installGate) return;
-    return subscribeInstall(() => {
-      if (isStandalone() || !installPending()) setInstallGate(false);
-    });
-  }, [installGate]);
 
   /** Take over a session the server just opened, from a sign-in or a password reset. */
   const acceptSession = useCallback((res: { token: string; user: User }) => {
@@ -466,12 +435,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('ggpoker.guest');
     setGuest(false);
     setUser(res.user);
-    // A brand-new phone account goes straight to the install step; desktop
-    // sign-ups continue into the lobby as before.
-    if (isPhone() && !isStandalone()) {
-      markInstallPending();
-      setInstallGate(true);
-    }
     if (returnTo) navigate(returnTo);
     else navigate(landing());
     return res.keptGuest === true;
@@ -512,8 +475,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toasts, toast, dismissToast, soundOn, toggleSound, animations,
     setAnimations: (v: boolean) => { setAnimations(v); localStorage.setItem('ggpoker.animations', v ? '1' : '0'); },
     openingTable, setOpeningTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread,
-    installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch,
-  }), [sessionReplaced, user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, installGate, finishInstall, dismissInstall, authOffline, firstLaunch, dismissFirstLaunch]);
+    authOffline, firstLaunch, dismissFirstLaunch,
+  }), [sessionReplaced, user, guest, enterGuest, loading, route, navigate, login, acceptSession, signupCode, dismissSignupCode, register, logout, refreshUser, toasts, toast, dismissToast, soundOn, toggleSound, animations, openingTable, meta, demoAccount, brand, refreshBrand, splashDone, dmUnread, authOffline, firstLaunch, dismissFirstLaunch]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

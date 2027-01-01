@@ -45,16 +45,8 @@ function ShareGlyph() {
   );
 }
 
-type InstallAppProps = {
-  /** Set when opened from the login page: closing returns there instead of entering the lobby. */
-  readonly onClose?: () => void;
-};
-
-export function InstallApp({ onClose }: InstallAppProps = {}) {
-  const app = useApp();
-  const { brand } = app;
-  const finishInstall = onClose ?? app.finishInstall;
-  const dismissInstall = onClose ?? app.dismissInstall;
+export function InstallApp({ onClose, backLabel = 'Back to login' }: { readonly onClose: () => void; readonly backLabel?: string }) {
+  const { brand } = useApp();
   const [platform] = useState(detectPlatform);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [manual, setManual] = useState(false);
@@ -71,7 +63,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
   const isAndroid = platform === 'android';
   const isIos = platform === 'ios';
   const download = async () => {
-    if (isStandalone()) { finishInstall(); return; }
+    if (isStandalone()) { onClose(); return; }
     if (isIos) { setIosSteps(true); return; }
     if (isAndroid && promptReady) {
       setBusy(true);
@@ -79,7 +71,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
       setBusy(false);
       if (outcome === 'accepted') {
         setInstalled(true);
-        window.setTimeout(() => finishInstall(), 900);
+        window.setTimeout(() => onClose(), 900);
       } else {
         // Dismissed or unavailable: Chrome still allows the manual menu path.
         setManual(true);
@@ -94,7 +86,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
       <div className="install-glow" aria-hidden="true" />
       <div className="install-card">
         <img className="install-logo" src={brand.logo} alt="OpenPlayers" />
-        <p className="install-kicker">{onClose ? 'PLAY ON YOUR PHONE' : 'ONE LAST STEP'}</p>
+        <p className="install-kicker">PLAY ON YOUR PHONE</p>
         <h1 className="install-title">Get the OpenPlayers app</h1>
         <p className="install-sub">
           Install the app on your phone to play full-screen: home-screen icon, one-tap launch and faster loading than the browser tab.
@@ -110,7 +102,7 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
           <div className="install-done" role="status">
             <b>App installed</b>
             <span>Open OpenPlayers from your home screen — see you at the tables.</span>
-            <button className="btn btn-red btn-block install-primary" onClick={finishInstall}>Continue</button>
+            <button className="btn btn-red btn-block install-primary" onClick={onClose}>Continue</button>
           </div>
         ) : (
           <>
@@ -140,21 +132,20 @@ export function InstallApp({ onClose }: InstallAppProps = {}) {
 
         {manual && !installed && (
           <ol className="install-steps" aria-label="Install from the browser menu">
-            {isAndroid && <li>Open the ⋮ menu in Chrome.</li>}
-            {!isAndroid && <li>Open your browser menu.</li>}
+            <li>Open your browser menu.</li>
             <li>Tap Install app or Add to Home screen.</li>
             <li>Confirm — OpenPlayers opens in its own full-screen window.</li>
           </ol>
         )}
 
         {isIos && iosSteps && !installed && (
-          <button className="btn btn-dark btn-block install-secondary" onClick={finishInstall}>
+          <button className="btn btn-dark btn-block install-secondary" onClick={onClose}>
             I added it — continue
           </button>
         )}
 
-        <button className="install-skip" onClick={dismissInstall}>
-          {onClose ? 'Back to login' : 'Continue in browser'}
+        <button className="install-skip" onClick={onClose}>
+          {backLabel}
         </button>
 
         <p className="install-note">

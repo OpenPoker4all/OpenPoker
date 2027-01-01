@@ -58,8 +58,8 @@ try {
   await started;
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.deepEqual(media, [], 'no sound or music is downloaded before the first tap');
-  await click('.ls-skip');
   await page.waitForSelector('.ls-content:not([inert])');
+  assert.equal(await page.$('.ls'), null, 'a new guest can play without skipping an intro');
   await click('.login2-splash-guest');
   await page.waitForSelector('.mg-row', { visible: true });
   await page.evaluate(() => [...document.querySelectorAll('.mg-row')].find((row) => /Hold'em/.test(row.textContent)).click());

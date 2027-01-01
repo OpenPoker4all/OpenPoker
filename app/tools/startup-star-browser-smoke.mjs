@@ -17,7 +17,12 @@ try {
   const executablePath=process.env.CHROME_PATH || (existsSync(mac)?mac:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim());
   browser=await puppeteer.launch({executablePath,headless:true,args:['--no-sandbox']});
   for (const width of [390,320]) {
-    const page=await browser.newPage(); page.on('pageerror',e=>errors.push(e.message));
+    // Returning players still see the configured poster. Keep its session out of the first-visit checks.
+    const returning = await browser.createBrowserContext();
+    const guest = await (await fetch(sandbox.api + '/api/auth/guest', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'})).json();
+    let page = await returning.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.evaluateOnNewDocument(token => localStorage.setItem('ggpoker.token', token), guest.token);
     await page.setViewport({width,height:width===390 ? 760 : 568});
     await page.evaluateOnNewDocument(()=>{
       document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement && event.target.matches('.ls-card')) window.__introLoadedAt=performance.now();},true);
@@ -61,7 +66,14 @@ try {
     // The card leaves with a plain fade: no particle layer over it.
     assert.equal(await page.$('.ls-particles'),null);
     await page.waitForSelector('.ls',{hidden:true});
+    await returning.close();
+    page = await browser.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.setViewport({width,height:width===390 ? 760 : 568});
+    if(width===320) await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    await page.goto(sandbox.url);
     await page.waitForSelector('#login-id,.login2-splash-login',{visible:true});
+    assert.equal(await page.$('.ls'), null, 'first visit goes directly to the entry choices');
     assert.equal(await page.$('.ls-content[inert]'),null);
     assert.ok(await page.$('.login2-splash-app'));
     const installMotion=await page.$eval('.login2-splash-app',n=>({card:getComputedStyle(n).animationName,border:getComputedStyle(n,'::before').animationName,icon:getComputedStyle(n.querySelector('svg')).animationName,title:getComputedStyle(n.querySelector('b')).animationName}));

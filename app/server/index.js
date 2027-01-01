@@ -1707,6 +1707,15 @@ function clubMemberMayView(id, userId) {
   return !!t && organizerClubs.canEnter(t.owner_id, userId);
 }
 
+// A settled private final releases its claims. Only the current run's recorded
+// finalists retain access through the result, even if a tournament id is reused.
+function phaseAccessSql(alias) {
+  return `(${alias}.phase_type='final' AND ${alias}.phase_group<>'' AND CASE WHEN ${alias}.status='completed'
+    THEN EXISTS (SELECT 1 FROM tournament_final_standings f, json_each(f.result,'$.players') player
+      WHERE f.tournament_id=${alias}.id AND f.run_id=${alias}.run_id AND json_extract(player.value,'$.id')=?)
+    ELSE EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=${alias}.phase_group AND q.user_id=?) END)`;
+}
+
 function canViewTournament(id, userId) {
   const uid = userId ?? null;
   if (uid !== null && clubMemberMayView(id, uid)) return true;
@@ -1716,8 +1725,8 @@ function canViewTournament(id, userId) {
       OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=t.id AND a.user_id=? AND a.entry_id IS NOT NULL)
       OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=t.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))
       OR (t.chip_economy=1 AND ${clubAccessSql('t.owner_id', '?')})
-      OR (t.phase_type='final' AND t.phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=t.phase_group AND q.user_id=?)))`)
-    .get(id, uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid);
+      OR ${phaseAccessSql('t')})`)
+    .get(id, uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid, uid);
 }
 
 function tableRow(id) {
@@ -2642,6 +2651,45 @@ function closeAtMoney(room, remaining) {
   room.tournament.itm_closed = 1;
 }
 
+// A one-off final has no later run to receive a straggling flight's stacks or funds.
+function waitingForFlights(t) {
+  return t.private && t.phase_type === 'final' && t.phase_group && !!db.prepare(`SELECT 1 FROM tournaments
+    WHERE phase_group=? AND phase_type='day1' AND status IN ('registering','running','paused') LIMIT 1`).get(t.phase_group);
+}
+
+function finalCancellationProblem(t) {
+  if (t?.phase_type !== 'final' || !t.phase_group) return null;
+  if (t.status !== 'registering') {
+    // The ordinary cancellation flow refunds direct entries, which a private final never has.
+    return t.private && ['running','paused'].includes(t.status)
+      ? 'This final has started. Settle the Day 1 qualifiers and prize funds before archiving it.' : null;
+  }
+  if (waitingForFlights(t)) return 'Cancel or finish its Day 1 flights before deleting the Final Day.';
+  if (phaseFundingTotal(db, t.phase_group) || db.prepare(
+    'SELECT 1 FROM tournament_phase_qualifiers WHERE phase_group=? AND claimed_by IS NULL LIMIT 1').get(t.phase_group)) {
+    return 'This final has Day 1 qualifiers or prize funds. Keep the final open for settlement.';
+  }
+  return null;
+}
+
+function finalLobbyRow(t, qualifiers) {
+  if (t.phase_type !== 'final' || !t.phase_group) return t;
+  // This is a display count. Pricing these seats as fresh entries would add a second buy-in.
+  if (t.status === 'completed') {
+    const saved = db.prepare(`SELECT json_array_length(result,'$.players') n FROM tournament_final_standings
+      WHERE tournament_id=? AND run_id=?`).get(t.id, t.run_id);
+    return { ...t, entrants: saved?.n ?? t.entrants, prizePool: tournamentPrizePool(t) };
+  }
+  if (t.status === 'running' || t.status === 'paused') {
+    const field = loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode, phaseRunKey(t));
+    return { ...t, entrants: field.length, prizePool: tournamentPrizePool(t) };
+  }
+  if (t.status !== 'registering') return t;
+  const field = qualifiers ?? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode);
+  const funded = phaseFundingTotal(db, t.phase_group);
+  return { ...t, entrants: field.length, prizePool: Math.max(t.gtd || 0, funded) };
+}
+
 function tournamentPrizePool(t) {
   if (isShortDeckBounty(t)) return playPool(t);
   if (isMysteryBattle(t)) return MYSTERY_BATTLE_RULES.prizePool;
@@ -2930,17 +2978,34 @@ function satelliteResult(t, userId) {
   return row && { ...row, place: row.rank, finish: row.rank ? undefined : row.finish };
 }
 
-function recoverSatelliteResult(ws, tableId, tournamentId) {
+function qualifyingResult(t, player) {
+  const final = db.prepare(`SELECT id FROM tournaments WHERE phase_type='final'
+    AND phase_group=? AND enabled=1 ORDER BY start_at LIMIT 1`).get(t.phase_group);
+  return { id: player.id, nick: player.nick, finish: 'Qualified', payout: 0,
+    carriedStack: player.stack, finalId: final?.id };
+}
+
+function recoverFlightResult(ws, tableId, tournamentId) {
   if (typeof tableId !== 'string' || !tableId.startsWith('tourney-')) return false;
   // A retired table has no live room. Check the two possible flight IDs against
   // the indexed tournament records before reading any history.
   const slug = tableId.slice('tourney-'.length);
-  const candidates = db.prepare(`SELECT * FROM tournaments WHERE id IN (?,?) AND mode='SATELLITE'
-    AND status IN ('running','completed') AND NOT chip_economy`)
+  const candidates = db.prepare(`SELECT * FROM tournaments WHERE id IN (?,?) AND NOT chip_economy
+    AND ((mode='SATELLITE' AND status IN ('running','completed')) OR (phase_type='day1' AND status='completed'))`)
     .all(tournamentId || slug, tournamentId || slug.replace(/-\d+$/, ''));
   const t = candidates.find(row => row.id === tournamentId || db.prepare(
     'SELECT 1 FROM hands WHERE tournament_id=? AND table_id=? LIMIT 1').get(row.id, tableId));
   if (!t || !canViewTournament(t.id, ws.userId)) return false;
+  if (t.phase_type === 'day1') {
+    const claim = db.prepare(`SELECT nick,stack FROM tournament_phase_qualifiers
+      WHERE phase_group=? AND source_tournament_id=? AND user_id=?`).get(t.phase_group, t.id+'@'+awardRunStamp(t), ws.userId);
+    // Once the final settles it releases the claim, but the flight's result remains.
+    const saved = !claim && finalStandings(db, t)?.players.find(p => p.id === ws.userId && p.carriedStack > 0);
+    if (!claim && !saved) return false;
+    const player = claim || { nick: saved.nick, stack: saved.carriedStack };
+    sendTournamentFinish(ws, t, tableId, qualifyingResult(t, { ...player, id: ws.userId }));
+    return true;
+  }
   const result = satelliteResult(t, ws.userId);
   if (!result) return false;
   sendTournamentFinish(ws, t, tableId, result);
@@ -2960,6 +3025,7 @@ function sendTournamentFinish(client, t, tableId, row, bounty = {}) {
   client.send(JSON.stringify({ type: 'tournament_finish', tableId, tournamentId: t.id,
     finish: { id, nick, place, payout, ticket, tableName: t.name, playChips: hasWholeChips(t),
       ...(row.finish ? { finish: row.finish } : {}),
+      ...(row.carriedStack ? { carriedStack: row.carriedStack, finalId: row.finalId } : {}),
       ...(row.provisional ? { provisional: true } : {}),
       ...(seat ? { seatStatus: seat.status, targetId: seat.target_tournament_id } : {}),
       chipEconomy: !!t.chip_economy, ...bounty, ...(refund ? { bubbleRefund: refund.amount } : {}) } }));
@@ -3108,6 +3174,13 @@ function makeTournamentRoom(t) {
         db.prepare('DELETE FROM tourney_regs WHERE tournament_id=?').run(tournamentId);
         db.prepare("UPDATE tournaments SET status='completed' WHERE id=? AND status='running'").run(tournamentId);
         deleteTournamentRoomState(tournamentId);
+        const qualified = new Map(qualifiers.map(q => [q.id, q]));
+        for (const { id } of room.flights) {
+          for (const client of LIVE_TABLES.get(id)?.clients || []) {
+            const player = qualified.get(client.userId);
+            if (player) sendTournamentFinish(client, flight, id, qualifyingResult(flight, player));
+          }
+        }
       },
       ...(isShortDeckBounty(t)
         ? { entryNumber: (id) => playEntry(db, t, id)?.entries || 1 }
@@ -3416,6 +3489,7 @@ function startTournament(t) {
   if (t.chip_economy && (!chipEconomyEnabled || Date.parse(t.start_at) > Date.now())) return false;
   let phaseQualifiers = null;
   if (t.phase_type === 'final' && t.phase_group) {
+    if (waitingForFlights(t)) return false;
     phaseQualifiers = loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode || 'best');
     if (!phaseQualifiers.length) return false;
     // The final pays what its Day 1 flights collected; its guarantee is the floor, not the whole pool.
@@ -4695,7 +4769,7 @@ const server = http.createServer(async (req, res) => {
         OR EXISTS (SELECT 1 FROM tourney_award_entries a WHERE a.tournament_id=tournaments.id AND a.user_id=? AND a.entry_id IS NOT NULL)
         OR EXISTS (SELECT 1 FROM organizer_chip_tickets k WHERE k.tournament_id=tournaments.id AND k.holder_id=? AND k.state IN ('redeemed','consumed'))
         OR (chip_economy=1 AND ${clubAccessSql('tournaments.owner_id', '?')})
-        OR (phase_type='final' AND phase_group<>'' AND EXISTS (SELECT 1 FROM tournament_phase_qualifiers q WHERE q.phase_group=tournaments.phase_group AND q.user_id=?))) ORDER BY start_at`).all(uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid);
+        OR ${phaseAccessSql('tournaments')}) ORDER BY start_at`).all(uid, uid, uid, uid, uid, uid, new Date().toISOString(), uid, uid);
       let rows=readRows();
       const covered=rows.filter(t=>isShowcaseId(t.id)&&t.status==='running'&&showcaseCoversActivePhase(t,Date.now()));
       // A visitor must never find the lobby without a running tournament: when none is running,
@@ -4728,7 +4802,7 @@ const server = http.createServer(async (req, res) => {
       const regs = [...regSet];
       const bots = botEntrants();
       const lookup = ticketLookup(db, u?.id);
-      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(t, bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, ...(isMysteryBattle(t) ? {prizePool:tournamentPrizePool(t)} : {}), entryTicket: entryTicket(t, lookup)}), registered: regs });
+      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(finalLobbyRow(t), bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, ...(isMysteryBattle(t) ? {prizePool:tournamentPrizePool(t)} : {}), entryTicket: entryTicket(t, lookup)}), registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -4744,10 +4818,8 @@ const server = http.createServer(async (req, res) => {
       const t = db.prepare('SELECT * FROM tournaments WHERE id = ? AND owner_id = ? AND private = 1').get(id, u.id);
       if (!t) return json(res, 404, { error: 'not found' });
       if (t.status !== 'registering') return json(res, 409, { error: 'Tournament has started' });
-      if (t.phase_type === 'final' && t.phase_group) {
-        const openFlight = db.prepare("SELECT 1 FROM tournaments WHERE phase_group=? AND phase_type='day1' AND status IN ('registering','running') LIMIT 1").get(t.phase_group);
-        if (openFlight) return json(res, 409, { error: 'Cancel or finish its Day 1 flights before deleting the Final Day.' });
-      }
+      const problem = finalCancellationProblem(t);
+      if (problem) return json(res, 409, { error: problem });
       if (isShortDeckBounty(t) && t.entrants) return json(res,409,{error:'Registered players must unregister before cancellation'});
       // Refunds and the closing are saved together: an event is never refunded and still open.
       inAdminTransaction(() => {
@@ -4883,6 +4955,9 @@ const server = http.createServer(async (req, res) => {
         ? db.prepare("SELECT meta FROM hands WHERE tournament_id=? AND table_id LIKE 'tourney-%' ORDER BY id DESC LIMIT 1").get(id) : null;
       const savedGoMeta=savedGo ? JSON.parse(savedGo.meta||'{}') : null;
       const goAwards=savedGoMeta?.goAwards;
+      const qualifiers = t.status === 'registering' && t.phase_type === 'final' && t.phase_group
+        ? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode) : null;
+      const listed = finalLobbyRow(t, qualifiers);
       const kept=finalStandings(db,t);
       const flipEntries=isFlipGo(t)?flipEntrySummary(db,t):null;
       const formingFlip=flipEntries && flipEntries.goQualifiers==null;
@@ -4895,13 +4970,14 @@ const server = http.createServer(async (req, res) => {
         : kept?.payouts ? kept.payouts
         : isMysteryBattle(t) ? mysteryBattlePayouts()
         : t.payout_curve === 'gg'
-        ? ggPayoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, targetBuyin: t.target_buyin || 0 })
+        ? ggPayoutTable(listed.entrants, listed.prizePool ?? tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, targetBuyin: t.target_buyin || 0 })
         : payoutTable(t.entrants, tournamentPrizePool(t), { mode: t.mode, ticket: t.ticket, ticketValue: satelliteTicketValue(t) }));
-      const registrants = t.status === 'registering'
+      const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
+      const registrants = qualifiers ? qualifiers.map(q => ({id:q.userId, nick:q.nick, stack:q.stack, country:countryOf.get(q.userId)?.country}))
+        : t.status === 'registering'
         ? [...db.prepare(`SELECT u.id, u.nick, u.country, EXISTS(SELECT 1 FROM play_rotation_bots b WHERE b.user_id=u.id) AS isBot FROM tourney_regs r JOIN users u ON u.id = r.user_id
             WHERE r.tournament_id = ? ORDER BY r.created_at, r.rowid`).all(id), ...showcaseRegistrants(t)]
         : [];
-      const countryOf = db.prepare('SELECT country FROM users WHERE id = ?');
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
       const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
@@ -4952,8 +5028,8 @@ const server = http.createServer(async (req, res) => {
         : undefined;
       return json(res, 200, {
         tournament: isShortDeckBounty(t) ? {...t,...entryCounts(db,t), activeEntries:db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n,
-          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...withBotCount(t, botEntrants()),flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{...withBotCount(t, botEntrants()), reentry, entryTicket: entryTicket(t, ticketLookup(db, entrantId))},
-        prizePool: tournamentPrizePool(t),
+          myEntries:playEntry(db,t,userByToken(tokenFrom(req))?.id || 0)?.entries || 0} : isFlipGo(t)?{...withBotCount(t, botEntrants()),flipEntries,flightClock,go_starts_at:projectedGoStart(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{...withBotCount(listed, botEntrants()), reentry, entryTicket: entryTicket(t, ticketLookup(db, entrantId))},
+        prizePool: listed.prizePool ?? tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
         bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
@@ -5400,6 +5476,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, 409, { error: 'This event has changed since you opened it. Check it again before you cancel.', code: 'event_changed' });
       }
       if (t.status === 'completed') return json(res, 409, { error: 'Tournament already completed' });
+      const problem = finalCancellationProblem(t);
+      if (problem) return json(res, 409, { error: problem });
       // Cash Chip events are backed by organizer tickets; refunding them through the wallet
       // would leave the tickets locked and create an unrelated credit.
       if (t.chip_economy) {
@@ -5572,6 +5650,7 @@ const server = http.createServer(async (req, res) => {
       if (isShowcaseId(t.id) && t.status === 'registering') return json(res, 409, { error: 'This demo tournament starts at its scheduled time.' });
       // An event starts at its scheduled time, never because one registrant opened it.
       if (t.status === 'registering' && Date.parse(t.start_at) > Date.now()) return json(res, 409, { error: 'This tournament starts at its scheduled time.' });
+      if (t.status === 'registering' && waitingForFlights(t)) return json(res, 409, { error: 'Waiting for all Day 1 flights to finish.' });
       // A due event that the scheduler has not flipped yet starts now and seats the whole field.
       if (startTournament(t)) {
         const own = room.tableOf(u.id);
@@ -7051,6 +7130,10 @@ const server = http.createServer(async (req, res) => {
       if (isMysteryBattle(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '')))
         return json(res,409,{error:'This Mystery Battle event has fixed Play Money rules and settlement.'});
       if (db.prepare("SELECT 1 FROM tourney_regs WHERE tournament_id=? AND entry_id LIKE 'satellite:%'").get(b.id||''))return json(res,409,{error:'This event has reserved satellite seats; its terms and target must be preserved.'});
+      if (b.id && (b.delete || b.enabled === false || b.enabled === 0 || (b.status && b.status !== 'registering'))) {
+        const problem = finalCancellationProblem(db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id));
+        if (problem) return json(res, 409, { error: problem });
+      }
       if (b.delete) {
         const event=db.prepare('SELECT * FROM tournaments WHERE id=?').get(b.id || '');
         // Refunds and the closing are saved together: an event is never refunded and still open.
@@ -7508,8 +7591,8 @@ wss.on('connection', (ws, req) => {
         return ws.send(JSON.stringify({ type: 'error', error: BATTLE_ROYALE_UNAVAILABLE }));
       }
       const table = getLiveTable(msg.tableId);
-      if (!msg.observe && ws.userId && (!table || table.tournament?.mode === 'SATELLITE') &&
-          recoverSatelliteResult(ws, msg.tableId, table?.cfg.tournamentId)) return;
+      if (!msg.observe && ws.userId && (!table || table.tournament?.mode === 'SATELLITE' || table.tournament?.phaseType === 'day1') &&
+          recoverFlightResult(ws, msg.tableId, table?.cfg.tournamentId)) return;
       if (!table) {
         // Only a known retired flight can redirect, and only to the caller's own seat.
         if (!msg.observe && ws.userId) {

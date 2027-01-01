@@ -7,8 +7,17 @@ import { appLocale } from '../../lib/appLocale';
 import { quickSeatTable } from '../../lib/quickSeat';
 import { tableStakes } from '../../lib/tableStakes';
 
+import { FRAMED } from '../../lib/framed';
+import { isStandalone } from '../../lib/install';
+import { InstallApp } from '../../pages/InstallApp';
+import { FirstLaunch } from '../FirstLaunch';
+import { useApp } from '../../lib/store';
+
 /** Phone Poker tab: Play now, then one row per game type with live player counts; a tap opens that game's tables. */
 export function MobileGameList({ tables, onPick, onPlayNow }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void; onPlayNow: (table: LobbyTable) => void }) {
+  const { firstLaunch } = useApp();
+  const [install, setInstall] = React.useState(false);
+  if (install) return <InstallApp backLabel="Continue in browser" onClose={() => setInstall(false)} />;
   const quick = quickSeatTable(tables);
   const counts = Object.fromEntries(gameSummaries(tables).map((g) => [g.key, g]));
   return (
@@ -35,6 +44,8 @@ export function MobileGameList({ tables, onPick, onPlayNow }: { tables: readonly
           </span>
         </button>
       ))}
+      {firstLaunch && <FirstLaunch />}
+      {!FRAMED && !isStandalone() && <button className="btn btn-dark btn-block" onClick={() => setInstall(true)}>Get the app</button>}
     </div>
   );
 }

@@ -327,6 +327,7 @@ export function TournamentLobby(props: Props) {
   const chipEvent = Boolean(live.chip_economy || t.chip_economy);
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
+  const finalDay = live.phase_type === 'final';
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
   const cancelled = live.status === 'cancelled';
@@ -353,14 +354,14 @@ export function TournamentLobby(props: Props) {
               : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
             {bounties > 0 && <small>+ {financial(bounties)} in bounties</small>}
             <dl>
-              <div><dt>Buy-in</dt><dd>{live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
+              <div><dt>{finalDay ? 'Entry' : 'Buy-in'}</dt><dd>{finalDay ? 'By qualification' : live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
               {!chipEvent && <div><dt>Guaranteed</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}
             </dl>
           </div>
           <ClockRing t={live} d={d} />
           <dl className="tl-stats">
             <div><dt>{live.flipEntries?.goQualifiers!=null?'Go qualifiers':'Players'}</dt><dd>{left_}</dd></div>
-            <div><dt>Starting Stack</dt><dd>{Number(live.starting_stack).toLocaleString(appLocale())} tournament chips</dd></div>
+            <div><dt>Starting Stack</dt><dd>{finalDay ? 'Carried from Day 1' : `${Number(live.starting_stack).toLocaleString(appLocale())} tournament chips`}</dd></div>
             <div><dt>Largest Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.largest.toLocaleString(appLocale()) : '—'}</dd></div>
             <div><dt>Average Stack</dt><dd>{!goPending && d?.stacks ? d.stacks.average.toLocaleString(appLocale()) : '—'}</dd></div>
           </dl>

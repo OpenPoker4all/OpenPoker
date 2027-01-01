@@ -1,3 +1,4 @@
+import { BuybackActions } from './admin/BuybackActions';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { adminOwnerApi, fmtLocalDate, usd } from '../lib/admin-owner-api';
 import { appLocale } from '../lib/appLocale';
@@ -342,12 +343,8 @@ export function AdminOrganizers({ onSelectUser }: { onSelectUser?: (userId: numb
                             <td className="small">{b.payment_amount} {b.payment_currency}</td>
                             <td><span className={`own-badge ${b.state === 'paid' ? 'ok' : ['disputed', 'reported'].includes(b.state) ? 'warn' : ''}`}>{b.state}</span></td>
                             <td>
-                              {['reported', 'disputed'].includes(b.state) && (
-                                <div className="row" style={{ gap: 4 }}>
-                                  <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void runAction('Buyback confirmed paid', async () => { await adminOwnerApi.stuckResolveBuyback(b.id, 'confirm_paid', chipResolveReason); setChipResolveReason(''); })}>Confirm paid</button>
-                                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void runAction('Buyback returned', async () => { await adminOwnerApi.stuckResolveBuyback(b.id, 'return_to_requester', chipResolveReason); setChipResolveReason(''); })}>Return chips</button>
-                                </div>
-                              )}
+                              <BuybackActions row={b} busy={busy} reason={chipResolveReason} run={runAction}
+                                onResolved={() => setChipResolveReason('')} />
                             </td>
                           </tr>
                         ))}

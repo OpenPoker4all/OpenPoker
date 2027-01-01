@@ -1,7 +1,7 @@
 import { BrowserSurface } from '../components/BrowserSurface';
 import { FRAMED, accountTabUrl } from '../lib/framed';
 import { LockedAccount } from '../components/LockedAccount';
-import type { AccountLock } from '../lib/api';
+import { api, type AccountLock } from '../lib/api';
 import { RecoverAccount } from '../components/RecoverAccount';
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
@@ -92,6 +92,8 @@ export function Login() {
   });
   const [nickname, setNickname] = useState('');
   const [password, setPassword] = useState('');
+  const [emailEnabled, setEmailEnabled] = useState(false);
+  const [nameChecked, setNameChecked] = useState(false);
   const [email, setEmail] = useState('');
   const [remember, setRemember] = useState(() => {
     try { return localStorage.getItem('ggpoker.remember') !== '0'; } catch { return true; }
@@ -150,7 +152,7 @@ export function Login() {
         sound.play('coin');
         toast({ kind: 'success', title: 'Welcome back', body: 'Good luck at the tables!' });
       } else {
-        const kept = await register({ ...names, password: pw, email });
+        const kept = await register({ ...names, password: pw, email: emailEnabled ? email : '' });
         saveLoginId(id);
         sound.play('coin');
         toast(kept
@@ -181,11 +183,19 @@ export function Login() {
     if (next === mode) return;
     setMode(next);
     setNickname('');
+    setNameChecked(false);
     setPassword('');
     setShowPw(false);
     setErr('');
   };
   const registering = mode === 'register';
+  useEffect(() => {
+    if (!registering) return;
+    let active = true;
+    void api.emailReset().then(({ enabled }) => { if (active) setEmailEnabled(enabled); }).catch(() => {});
+    return () => { active = false; };
+  }, [registering]);
+  const invalidName = registering && nameChecked && !!nickname && !signupNames(nickname);
   const openHelp = () => { setHelpOpen(true); sound.play('click', { volume: .4 }); };
 
   useEffect(() => {
@@ -193,10 +203,10 @@ export function Login() {
     switchMode(directForm);
     cardRef.current?.querySelector<HTMLInputElement>('#login-id')?.focus();
   }, [directForm]);
-  const splash = isPhone && !phoneForm && !directForm;
+  const joiningClub = signInJoinsClub(route);
+  const splash = isPhone && !phoneForm && !directForm && !joiningClub;
   // Nobody has logged in on this device and no link asks for an account: "Welcome back" would greet a stranger.
   const newcomer = !splash && !isPhone && !registering && !directForm && !signInJoinsClub(route) && !returning;
-  const joiningClub = signInJoinsClub(route);
   const openPhoneForm = (next: 'login' | 'register') => { switchMode(next); setPhoneForm(true); sound.play('click', { volume: .4 }); };
 
   // Inside another website a visitor plays as a guest; accounts open in a tab of their own.
@@ -237,7 +247,6 @@ export function Login() {
         <div className="login2-splash-body">
           <img className="login2-splash-logo" src={brand.logo} alt="OpenPlayers" />
           <p className="login2-splash-tag">Free poker · No signup needed</p>
-          {joiningClub && <p className="login2-club-note" role="status">Log in or create a free account to join this club.</p>}
           <div className="login2-splash-actions">
             <button type="button" className="login2-splash-guest" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
             {FRAMED ? <>
@@ -263,7 +272,7 @@ export function Login() {
 
 
       <div className="login2-side">
-        <div className={'login2-card' + (newcomer || FRAMED ? ' login2-newcomer' : '')} ref={cardRef}>
+        <div className={'login2-card' + (registering ? ' login2-register' : '') + (newcomer || FRAMED ? ' login2-newcomer' : '')} ref={cardRef}>
           {FRAMED ? <>
             <div className="login2-head"><h2>Play now</h2><p>Play free as a guest or log in to join a club.</p></div>
             <button type="button" className="login2-guest login2-guest-lead" onClick={playAsGuest}><BrowserSurface />{guestLabel}</button>
@@ -278,7 +287,8 @@ export function Login() {
 
           <div className="login2-head">
             <h2>{registering ? 'Create your account' : newcomer ? 'Play now' : 'Welcome back'}</h2>
-            <p>{joiningClub ? 'Log in or create a free account to join this club.' : registering && isGuest ? accountIdentity(user).upgradeCopy : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
+            <p>{joiningClub ? 'Return to the club to choose how to join. No request has been sent.' : registering && isGuest ? accountIdentity(user).upgradeCopy : registering ? 'Start with free demo games. Organizer services are separate.' : 'Play free as a guest or log in to join a club.'}</p>
+            {joiningClub && registering && isGuest && <p>Keep your guest chips and progress.</p>}
           </div>
 
           {newcomer && <>
@@ -291,11 +301,11 @@ export function Login() {
               <label htmlFor="login-id">{registering ? 'Nickname' : 'Account ID or nickname'}</label>
               <div className="login2-input">
                 <UserIcon />
-                <input key={mode} id="login-id" value={registering ? nickname : loginId}
+                <input key={mode} id="login-id" aria-invalid={invalidName} onBlur={() => registering && setNameChecked(true)} value={registering ? nickname : loginId}
                   onChange={(e) => (registering ? setNickname : setLoginId)(e.target.value)}
                   autoFocus autoComplete={registering ? 'nickname' : 'username'} autoCapitalize="none" placeholder={registering ? 'Pick a nickname' : 'Your OpenPlayers.Live ID'} aria-describedby={registering ? 'signup-name-rule' : undefined} required />
               </div>
-              {registering && <p className="login2-rule" id="signup-name-rule">Shown at the tables. You also log in with it.</p>}
+              {registering && <p className="login2-rule" id="signup-name-rule"><span>Shown at the tables. You also log in with it.</span>{' '}<span>Use 3 to 20 letters (A–Z), digits or spaces. Dots, dashes and underscores work too.</span></p>}
             </div>
 
             <div className="login2-field">
@@ -321,7 +331,7 @@ export function Login() {
               {registering && <p className="login2-rule" id="signup-password-rule">At least 6 characters</p>}
             </div>
 
-            {registering && (
+            {registering && emailEnabled && (
               <div className="login2-field">
                 <label htmlFor="login-email">Email <span className="login2-hint">optional</span></label>
                 <div className="login2-input">
@@ -346,14 +356,14 @@ export function Login() {
             {err && <div className="login2-error" role="alert" ref={errorRef}>{err}</div>}
             <button className="login2-cta" disabled={busy}>
               <BrowserSurface />
-              {busy ? 'Please wait…' : registering ? 'Create account & play' : 'Log in'}
+              {busy ? 'Please wait…' : registering ? (joiningClub ? 'Create account & return to club' : 'Create account & play') : 'Log in'}
               {!busy && <span aria-hidden="true">→</span>}
             </button>
           </form>
 
           {!newcomer && <>
             <div className="login2-sep"><span>or</span></div>
-            <button type="button" className="login2-guest" onClick={playAsGuest}>{guestLabel}</button>
+            <button type="button" className="login2-guest" onClick={joiningClub ? () => navigate(marketplaceAuthDestination(route) ?? '/') : playAsGuest}>{joiningClub ? 'Back to club' : guestLabel}</button>
           </>}
 
           {demoAccount && (
@@ -401,7 +411,7 @@ export function Login() {
               </>
             ) : (
               <>
-                <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure. If you add an email address, we use it to confirm it is yours and to send the password reset links you ask for; a mail service delivers those messages for us.</p>
+                <p>We store your nickname, login, hashed password, game history and device preferences to run the game and keep your session secure. Where email recovery is enabled, a mail service sends verification and password reset links to your email address.</p>
                 <p>For paid services we store account-linked credit amounts, provider receipt references and billing history. Organizer chip transfers, tickets and earlier buyback records are retained for reconciliation. A NervixPay checkout receives the account reference shown before you open it; any receipt details you enter there are processed by NervixPay. We do not request your wallet private keys.</p>
                 <p>Contact Support about your data or deletion requests. Financial and reconciliation records may need to remain available after account closure.</p>
               </>

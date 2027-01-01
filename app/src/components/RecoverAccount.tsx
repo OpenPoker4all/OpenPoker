@@ -60,7 +60,7 @@ export function RecoverAccount({ loginId, onClose }: { loginId: string; onClose:
       <h3>Reset your password</h3>
       {byEmail && <EmailResetForm login={login} setLogin={setLogin} onUseCode={() => setByEmail(false)} />}
       {byEmail === false && <>
-      <p>Use the recovery code you made in your account settings.</p>
+      <p>Use the recovery code you saved at signup or the latest one from Account security.</p>
       {error && <div className="login2-error" role="alert">{error}</div>}
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div className="login2-field"><label htmlFor="recover-id">Account ID or nickname</label>

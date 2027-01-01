@@ -1,3 +1,4 @@
+import { BuybackActions } from './admin/BuybackActions';
 import { useCallback, useEffect, useState } from 'react';
 import { api, type AdminStuckFlows as StuckFlows } from '../lib/api';
 import { adminOwnerApi } from '../lib/admin-owner-api';
@@ -12,7 +13,7 @@ const GROUPS: { key: string; title: string; fix: string }[] = [
   { key: 'pausedChipEvents', title: 'Paused Cash Chip events', fix: 'A payout failed. Inspect escrow & award remaining chips through the resolver below.' },
   { key: 'chipEventsPastStart', title: 'Cash Chip events past their start', fix: 'Too few players to start. Cancel & refund returns every ticket to its holder.' },
   { key: 'openChipSessions', title: 'Cash Chip seats open for hours', fix: 'Usually a table in financial error. Close open seat to return held chips to the player wallet.' },
-  { key: 'waitingBuybacks', title: 'Buybacks waiting on the organizer', fix: 'Reported or disputed buybacks can be confirmed paid or returned to the requester.' },
+  { key: 'waitingBuybacks', title: 'Buybacks waiting on the organizer', fix: 'Reported or disputed buybacks can be marked paid or returned; accepted but unreported buybacks can be refunded.' },
   { key: 'openSessionCredits', title: 'Session credit lines still open', fix: 'The borrower wallet is locked until settled or cancelled & reclaimed.' },
   { key: 'offeredFunding', title: 'Funding offers with checkout started', fix: 'Chips wait on payment-provider clearance; cancel once confirmed unpaid.' },
   { key: 'stalePlayMoneyEvents', title: 'Play Money events running for over 12 hours', fix: 'Usually its tables ended without finishing it. Check first: a long event can still be live. Cancel & refund runs the standard admin cancel, which closes the event and refunds players under its cancellation rules.' },
@@ -101,12 +102,7 @@ export function AdminStuckFlows() {
       return <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Chip session closed', async () => { await adminOwnerApi.stuckCloseChipSession(row.session_id, reason); })}>Close &amp; return chips</button>;
     }
     if (key === 'waitingBuybacks') {
-      return ['reported', 'disputed'].includes(row.state) ? (
-        <div className="row" style={{ gap: 4 }}>
-          <button type="button" className="btn btn-gold btn-sm" disabled={busy} onClick={() => void run('Buyback confirmed paid', async () => { await adminOwnerApi.stuckResolveBuyback(row.id, 'confirm_paid', reason); })}>Confirm paid</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run('Buyback returned', async () => { await adminOwnerApi.stuckResolveBuyback(row.id, 'return_to_requester', reason); })}>Return chips</button>
-        </div>
-      ) : <span className="muted small">Awaiting organizer</span>;
+      return <BuybackActions row={row} busy={busy} run={run} reason={reason} />;
     }
     if (key === 'openSessionCredits') {
       return (
