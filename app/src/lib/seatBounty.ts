@@ -11,20 +11,23 @@ export function seatBountyLabel(seat: SeatLike, walletKind: string | undefined, 
   return walletKind === 'play_money' ? Math.round(bounty).toLocaleString(appLocale()) : formatMoney(bounty);
 }
 
-type BountyEvent = { winnerId?: string | number; amount?: number; bountyAdd?: number; mystery?: boolean };
-export type PkoSeatKnockout = { winnerId: string | number; cashLabel: string; bountyAdd: number };
+type BountyEvent = { bustedNick?: string; winnerId?: string | number; amount?: number; bountyAdd?: number; mystery?: boolean };
+export type PkoSeatKnockout = { winnerId: string | number; cashLabel: string; bountyAdd: number; cash: number; knockouts: string[] };
 
 /**
  * A progressive (PKO) knockout, shown on the winner's seat the way GG does: their plaque grows by
  * `bountyAdd` and the cash half floats up from it. Null for Mystery and fixed bounties, which keep
  * the centred reveal.
  */
-export function pkoSeatKnockout(evt: BountyEvent, walletKind: string | undefined, formatMoney: (cents: number) => string): PkoSeatKnockout | null {
+export function pkoSeatKnockout(evt: BountyEvent, walletKind: string | undefined, formatMoney: (cents: number) => string, previous?: PkoSeatKnockout): PkoSeatKnockout | null {
   const add = Number(evt.bountyAdd);
   if (evt.mystery || evt.winnerId == null || !(add > 0)) return null;
-  const cash = Math.max(0, Number(evt.amount) || 0);
+  // Combine gains still being displayed for this winner before formatting the amount.
+  const prior = previous?.winnerId === evt.winnerId ? previous : undefined;
+  const cash = (prior?.cash ?? 0) + Math.max(0, Number(evt.amount) || 0);
+  const knockouts = [...(prior?.knockouts ?? []), evt.bustedNick || ''];
   const cashLabel = walletKind === 'play_money' ? Math.round(cash).toLocaleString(appLocale()) : formatMoney(cash);
-  return { winnerId: evt.winnerId, cashLabel, bountyAdd: add };
+  return { winnerId: evt.winnerId, cashLabel, bountyAdd: add, cash, knockouts };
 }
 
 type HudTournamentLike = { mode?: string; bounty?: number; bountyVariant?: string; progressiveBounty?: boolean };

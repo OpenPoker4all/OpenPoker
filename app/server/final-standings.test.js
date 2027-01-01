@@ -253,3 +253,18 @@ test('funded Mystery credits match only the current run prefix in saved and live
     assert.equal(finalStandings(db, event(db)).players[0].bounty, 7800);
   } finally { db.close(); }
 });
+
+test('PKO credits follow the GG run when SQLite time differs from the scheduled clock', () => {
+  const db = fixture({ mode: 'BOUNTY' });
+  try {
+    const start = '2027-01-01T10:05:00.000Z';
+    db.prepare("UPDATE tournaments SET payout_curve='gg', start_at=?").run(start);
+    const insert = db.prepare("INSERT INTO transactions(user_id,kind,amount,currency,tournament_id,reference,created_at) VALUES(1,?,?,'PLAY','cup',?,?)");
+    insert.run('bounty', 250, 'pko:cup:2:1:'+start, '2027-01-01 10:00:00');
+    insert.run('pko_winner_bounty', 750, 'winner-head:cup:'+start, '2027-01-01 10:00:01');
+    insert.run('bounty', 400, 'pko:cup:2:1:2026-12-31T10:05:00.000Z', '2027-01-01 10:08:00');
+    complete(db);
+    saveFinalStandings(db, room(), { winners: [{ id: 1, nick: 'Ana', prize: 500, place: 1 }] });
+    assert.equal(finalStandings(db, event(db)).players[0].bounty, 1000);
+  } finally { db.close(); }
+});

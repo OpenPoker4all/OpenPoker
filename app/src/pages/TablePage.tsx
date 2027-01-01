@@ -922,12 +922,20 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       sound.play('sngWin');
       setTimeout(() => sound.play('fireworks', { volume: .7 }), 600);
     } else if (evt.type === 'bounty') {
-      const pko=pkoSeatKnockout(evt,tableAmountKind(stateRef.current),playMoney);
-      if(pko){
-        const key=String(pko.winnerId),fx={id:fxId.current++,cashLabel:pko.cashLabel};
-        setSeatKnockouts(m=>({...m,[key]:fx}));
+      const wallet = tableAmountKind(stateRef.current);
+      const pko = pkoSeatKnockout(evt, wallet, playMoney);
+      if (pko) {
+        const key = String(pko.winnerId), id = fxId.current++;
+        setSeatKnockouts(current => {
+          const gain = current[key] ? pkoSeatKnockout(evt, wallet, playMoney, current[key]) : pko;
+          return { ...current, [key]: { ...(gain ?? pko), id } };
+        });
+        window.setTimeout(() => setSeatKnockouts(current => {
+          if (current[key]?.id !== id) return current;
+          const { [key]: _done, ...rest } = current;
+          return rest;
+        }), PKO_SEAT_KNOCKOUT_MS);
         sound.play('coin');
-        window.setTimeout(()=>setSeatKnockouts(m=>{if(m[key]?.id!==fx.id)return m;const {[key]:_done,...rest}=m;return rest;}),PKO_SEAT_KNOCKOUT_MS);
       } else {
         const isWhole=wholeChipEvent(stateRef.current,evt);
         const valueLabel=isWhole ? Number(evt.amount).toLocaleString(appLocale()) : playMoney(evt.amount);

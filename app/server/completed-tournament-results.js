@@ -140,6 +140,6 @@ export function completedBounties(db, t) {
       AND (?=0 OR currency='PLAY')
       AND CASE WHEN ? THEN instr(reference,?)=1 OR substr(reference,-length(?))=?
       ELSE ? IS NULL OR datetime(created_at)>=datetime(?) END
-    GROUP BY user_id`).all(t.id, t.ruleset === 'play_holdem_pko' ? 1 : 0, t.award_run ? 1 : 0, funded, suffix, suffix, t.start_at ?? null, t.start_at ?? null);
+    GROUP BY user_id`).all(t.id, t.ruleset === 'play_holdem_pko' ? 1 : 0, t.payout_curve === 'gg' || t.award_run ? 1 : 0, funded, suffix, suffix, t.start_at ?? null, t.start_at ?? null);
   return new Map(rows.map(row => [row.user_id, row.earned]));
 }
