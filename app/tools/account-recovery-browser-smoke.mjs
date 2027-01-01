@@ -27,12 +27,13 @@ try {
   await web.listen();
   const url = web.resolvedUrls.local[0], mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || (existsSync(mac) ? mac : execFileSync('which', ['google-chrome'], { encoding: 'utf8' }).trim()), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const open = async (route, token, width = 1280, remembered = '') => {
+  const open = async (route, token, width = 1280, remembered = '', standalone = false) => {
     page = await (await browser.createBrowserContext()).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     // Before the page script is set: changing to a phone loads the empty page again, where storage is refused.
     await page.setViewport({ width, height: 900, ...(width < 768 ? { isMobile: true, hasTouch: true } : {}) });
-    await page.evaluateOnNewDocument((token) => { if (token) localStorage.setItem('ggpoker.token', token); sessionStorage.setItem('ggpoker.entered', '1'); localStorage.setItem('ggpoker.welcomeSeen', '1'); }, token);
+    await page.evaluateOnNewDocument((token) => { if (token) localStorage.setItem('ggpoker.token', token); sessionStorage.setItem('ggpoker.entered', '1'); }, token);
+    if (standalone) await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     if (remembered) await page.evaluateOnNewDocument((id) => localStorage.setItem('ggpoker.rememberLogin', id), remembered);
     await page.goto(url + '#' + route);
     await page.waitForSelector('.ls', { hidden: true }); // The loading screen takes no typing behind it.
@@ -135,8 +136,8 @@ try {
   assert.deepEqual([await signIn(OLD), await signIn(NEW)], [400, 200]);
 
   // A new account is shown its code once, before anything else, and the code works.
-  for (const [name, width, from] of [['desktopnew', 1280, '/login'], ['phonenew', 390, '/login'], ['marketnew', 1280, '/login?returnTo=marketplace']]) {
-    await open(from, null, width);
+  for (const [name, width, from] of [['desktopnew', 1280, '/login'], ['phonenew', 390, '/login'], ['installednew', 390, '/login'], ['marketnew', 1280, '/login?returnTo=marketplace']]) {
+    await open(from, null, width, '', name === 'installednew');
     if (width < 768) await press('Create account');
     else await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === 'Create account').click());
     await fill('#login-id', name); await fill('#login-password', OLD);
@@ -152,6 +153,10 @@ try {
     await page.waitForFunction(() => !document.querySelector('.signup-recovery'), { polling: 100 });
     assert.equal(await page.$('.install-screen, .welcome-screen'), null, 'registration never blocks play on installation or a welcome dialog');
     if (width === 390) await page.waitForSelector('.mg');
+    if (name === 'installednew') {
+      assert.ok(await page.$('.mg details.welcome-tips-inline:not([open])'), 'tips start collapsed in the installed lobby');
+      assert.equal(await page.$('.mg .install-screen'), null);
+    }
     if (from.includes('marketplace')) assert.equal(await page.evaluate(() => location.hash), '#/marketplace');
     const back = await srv.post('/api/auth/recover', { body: { login: name, code: first, password: NEW } });
     assert.equal(back.status, 200, JSON.stringify(back.data));
