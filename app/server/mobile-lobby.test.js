@@ -62,6 +62,8 @@ test('the prize box shows the guarantee, the collected pool, a satellite ticket 
   const { prizeShown } = await import('../src/lib/mobileLobby.ts');
   assert.deepEqual(prizeShown({ gtd: 2_000_000, entrants: 10, buyin: 100, fee: 10 }), { kind: 'money', amount: 2_000_000 });
   assert.deepEqual(prizeShown({ gtd: 0, entrants: 10, buyin: 100, fee: 10 }), { kind: 'money', amount: 1100 });
+  assert.deepEqual(prizeShown({ payout_curve: 'gg', entrants: 2, buyin: 1000, fee: 100 }), { kind: 'money', amount: 2000 });
+  assert.deepEqual(prizeShown({ payout_curve: 'gg', mode: 'BOUNTY', bounty: 500, entrants: 2, buyin: 1000, fee: 100 }), { kind: 'money', amount: 1000 });
   assert.deepEqual(prizeShown({ mode: 'SATELLITE', gtd: 0, entrants: 120, buyin: 1000 }), { kind: 'ticket' });
   assert.deepEqual(prizeShown({ gtd: 0, entrants: 12, buyin: 0, fee: 0 }), { kind: 'none' }, 'a demo freeroll claims no ticket');
   assert.deepEqual(prizeShown({ chip_economy: 1, prizePool: 500, entrants: 5, buyin: 100 }), { kind: 'chips', amount: 500 });

@@ -2525,6 +2525,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           })()}
           <div className="spin-sub">{tourneyWin.tableName}</div>
           {finishStatus(tourneyWin) && <div className="spin-sub" role="status">{finishStatus(tourneyWin)}</div>}
+          {tourneyWin.carriedStack > 0 && <div className="spin-sub" role="status">Qualified for Final Day · {Number(tourneyWin.carriedStack).toLocaleString(appLocale())} chips from this flight</div>}
+          {tourneyWin.finalId && <button className="btn btn-gold" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.finalId))}>View Final Day</button>}
           {tourneyWin.targetId && <button className="btn btn-gold" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.targetId))}>View target tournament</button>}
           {tourneyWin.tournamentId && <button className="btn btn-dark" onClick={() => navigate('/tournaments?id=' + encodeURIComponent(tourneyWin.tournamentId))}>View standings</button>}
           <button className="btn btn-gold" style={{ marginTop: 18 }} onClick={() => navigate('/')}>Back to lobby</button>

@@ -148,8 +148,8 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
     return { structure, breaks, lateReg, clock: blindClock(room, t), players:[...alive,...finished], stacks: stackStats(alive.map((p) => p.stack), starting), tables: liveTables(room), ...extra };
   }
   if (t.status === 'registering') {
-    const players = registrants.map((r, i) => ({ rank: i + 1, id: r.id, nick: r.nick, stack: starting, table: null, isBot: !!r.isBot, country: cleanCountry(r.country) }));
-    return { structure, breaks, lateReg, clock: null, players, stacks: stackStats([starting], starting), tables: [], ...extra };
+    const players = registrants.map((r, i) => ({ rank: i + 1, id: r.id, nick: r.nick, stack: r.stack ?? starting, table: null, isBot: !!r.isBot, country: cleanCountry(r.country) }));
+    return { structure, breaks, lateReg, clock: null, players, stacks: stackStats(t.phase_type === 'final' ? players.map(p => p.stack) : [starting], starting), tables: [], ...extra };
   }
   return { structure, breaks, lateReg, clock: null, players: [], stacks: null, tables: [], ...extra };
 }
