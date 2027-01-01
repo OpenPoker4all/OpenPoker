@@ -6,7 +6,7 @@ import { MAX_TOURNAMENT_LEVEL, tournamentLevelBlinds } from './tournament-blinds
 import { ggBlindLevels, minimumField, mysteryPoolSummary, nextBreakWindow } from './gg-tournament-rules.js';
 import { mttDealSnapshot } from './mtt-deal.js';
 
-import { breakSchedule, breakState, levelDeadline, levelsElapsed } from './tournament-clock.js';
+import { breakSchedule, breakState, levelDeadline, levelTiming, levelsElapsed } from './tournament-clock.js';
 
 const MINUTE = 60_000;
 export function levelMinutes(t) {
@@ -62,11 +62,14 @@ function blindClock(room, t) {
   const base = d.flipGoLevels || d.ggStructure || d.baseBb ? d : baseBlinds(t);
   const minutes = d.ggStructure ? Math.max(1, Number(d.blindEvery) || ggLevels?.[0]?.minutes || levelMinutes(t)) : Math.max(1, Number(d.blindEvery) || levelMinutes(t));
   const startedAt = Number(d.levelStartedAt) || null;
+  const handNo = d.levelEveryHands && room.flights?.length === 1 ? room.ops.table(room.flights[0].id)?.handNo : 0;
+  const timing = levelTiming(d, handNo ?? 0);
   return {
     level,
     ...tournamentLevelBlinds(base, level),
     next: level < maxLevel ? { level: level + 1, ...tournamentLevelBlinds(base, level + 1) } : null,
-    levelEndsAt: startedAt ? levelDeadline(d, startedAt, minutes * MINUTE) : null,
+    ...timing,
+    levelEndsAt: startedAt && !timing.handsToNextLevel ? levelDeadline(d, startedAt, minutes * MINUTE) : null,
     minutes,
   };
 }
@@ -112,12 +115,15 @@ function liveTables(room) {
 export function tournamentLobby({ t, room, full, registrants = [], now = Date.now(), countryOf = () => '' }) {
   const starting = Number(t.starting_stack) || 0;
   const structure = blindStructure(t);
-  const breaks = breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
   const lateReg = lateRegistration(t, now, full);
   // A deal fixes the pool just like the authoritative register endpoint does.
   // Keep the lobby action in lockstep so a stale countdown cannot advertise entry.
   if (room?.deal || room?.dealLocksPool?.() || room?.goPlaces) lateReg.open = false;
   const nextBreak = nextBreakWindow(t, now);
+  const breaks = t.payout_curve === 'gg' && nextBreak
+    ? { onBreak: nextBreak.active, nextBreakAt: nextBreak.active ? null : nextBreak.startAt,
+        breakEndsAt: nextBreak.active ? nextBreak.endAt : null }
+    : breakState(breakSchedule(t), Math.max(now, Date.parse(t.start_at)));
   const extra = { minPlayers: minimumField(t) };
   if (nextBreak) extra.nextBreak = nextBreak;
   if (room?.tournament?.mysteryPool) extra.mysteryPool = mysteryPoolSummary(room.tournament.mysteryPool);

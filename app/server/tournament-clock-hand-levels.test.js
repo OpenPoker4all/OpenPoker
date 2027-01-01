@@ -28,3 +28,24 @@ test('a GG-curve event has no start-relative break: its room holds the synchroni
   const gg = { ...legacy, payoutCurve: 'gg' };
   assert.deepEqual(breakState(gg, start + 57 * MINUTE), { onBreak: false, nextBreakAt: null, breakEndsAt: null });
 });
+
+test('desktop and mobile table clocks show the active break, frozen pause and hands left', async () => {
+  const { PokerTable } = await import('./table.js');
+  const { infoBoxRows } = await import('../src/lib/tournamentInfoBox.ts');
+  const now = Date.now();
+  const table = new PokerTable({ id: 'clock', name: 'Clock', game: 'holdem', seats: 6, sb: 50, bb: 100,
+    tournament: { level: 1, levelStartedAt: now, blindEvery: 8, breakAnchor: now - 56 * MINUTE, break_every_min: 60, break_len_min: 5 } });
+  const snapshot = () => table.snapshotFor().tournament;
+  const display = time => infoBoxRows(snapshot(), time, undefined, String).clock;
+  assert.equal(snapshot().breakUntil, now + 4 * MINUTE);
+  assert.equal(snapshot().nextBreakAt, null);
+  table.tournament.break_every_min = 0;
+  Object.assign(table.tournament, { adminPaused: true, adminPausedAt: now + 2 * MINUTE });
+  assert.equal(display(now + 9 * MINUTE), 'Paused · 06:00');
+  Object.assign(table.tournament, { adminPaused: false, levelEveryHands: 10, levelHandBase: 40 });
+  table.handNo = 49;
+  assert.equal(snapshot().nextBlindAt, null);
+  assert.equal(display(now), '1 hand');
+  table.handNo++;
+  assert.equal(display(now), '10 hands');
+});

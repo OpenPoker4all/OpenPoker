@@ -145,7 +145,7 @@
   .tl-ring b { font-size: 24px; }
   .tl-ring .tl-ring-time { font-size: 15px; }
   .tl-ring span { font-size: 10.5px; margin-top: 1px; }
-  .tl-ring em { display: none; }
+  .tl-ring em { display: block; font-size: 9px; line-height: 1.1; max-width: 90px; text-align: center; }
   .tl-btn { height: 44px; min-width: 0; flex: 1 1 120px; font-size: 15px; }
   .tl-title h2 { font-size: 20px; }
   .tl-pool, .tl-stats { min-width: 0; }

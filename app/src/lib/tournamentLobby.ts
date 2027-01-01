@@ -6,6 +6,7 @@ import { eventPlayMoney } from './tournamentMoney';
 import { cashChips } from './organizer-chips-api';
 import { appLocale } from './appLocale';
 import { fieldLabel } from './fieldCount';
+import { bubbleProtectionText } from './tournamentBadges';
 import { lateRegistrationValue } from './lateRegistration';
 
 const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
@@ -151,7 +152,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
   else if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });
   if (d) rows.push({ label: 'Late Reg.', value: lateRegistrationValue(d.lateReg, t.status, timeOf), explain: ex.lateReg });
-  if (d) rows.push({ label: 'Blind Interval', value: flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
+  if (d) rows.push({ label: 'Blind Interval', value: d.clock?.handsToNextLevel ? 'Hand-based' : flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
   const seats = d?.tables[0]?.seats;
   if (seats) rows.push({ label: 'Table Type', value: `${seats}-max` });
   rows.push({ label: 'Min ~ Max Players', value: `${t.ruleset === 'play_short_deck_pko' ? 3 : (d?.minPlayers ?? 2)} ~ ${Number(t.max_players).toLocaleString(appLocale())}` });
@@ -205,7 +206,9 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     }
     if (t.hand_for_hand) rows.push({ label: 'Bubble Play', value: 'Hand-for-Hand synchronized across tables' });
     if (t.featured_final_table) rows.push({ label: 'Featured Final Table', value: '≥40 BB blind rollback · stack-order seat pick · chess clock' });
-    if (t.bubble_protection) rows.push({ label: 'Bubble Protection', value: t.early_bird_pct ? `Early Bird (+${t.early_bird_pct}% chips) + bubble buy-in refund` : 'Early registrants refunded on bubble bust' });
+    if (t.early_bird_pct > 0) rows.push({ label: 'Early Bird', value: '+' + t.early_bird_pct + '% starting chips for registering before the start' });
+    const protection = bubbleProtectionText(t, t.status === 'registering' || !!d?.lateReg.open);
+    if (protection) rows.push({ label: 'Bubble Protection', value: protection });
     if (t.phase_type === 'day1') rows.push({ label: 'Phased Event', value: `Day 1 flight · top ${t.day1_advance_pct || 15}% advance (${t.day1_carry_mode === 'combine' ? 'combine stacks' : 'best stack carries'})` });
     if (t.phase_type === 'final') rows.push({ label: 'Phased Event', value: 'Day 2 Final Phase · qualifiers enter with Day 1 stacks' });
     if (t.time_limit_min > 0) rows.push({ label: 'Survival Limit', value: `${t.time_limit_min} min · Top ${t.survival_top_n || 9} advance, busted bounties roll to pool` });

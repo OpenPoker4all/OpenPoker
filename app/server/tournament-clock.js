@@ -62,6 +62,17 @@ export function levelsElapsed(d, start, end, interval) {
   return Math.max(0, Math.floor((playing(d, end) - playing(d, start)) / interval));
 }
 
+// Match the hand baseline used by PokerTable.tick, including final-table rollback.
+export function levelTiming(d, handNo) {
+  const size = Number(d.levelEveryHands);
+  const timing = d.adminPaused ? { pausedAt: d.adminPausedAt } : {};
+  if (size > 0) {
+    const played = Math.max(0, handNo - (Number(d.levelHandBase) || 0));
+    timing.handsToNextLevel = size - played % size;
+  }
+  return timing;
+}
+
 export function syncBlindClock(d, now) {
   if (d.adminPaused) return Number(d.level) || 1;
   if (Number(d.levelEveryHands) > 0) return d.level || 1;

@@ -31,6 +31,7 @@ const srv = await startServer({ env: { GGPOKER_TOURNEY_SCHEDULER_MS: '1000',
 const db = new DatabaseSync(srv.dataDir + '/ggpoker.db');
 db.exec('PRAGMA busy_timeout = 5000');
 const api = '/api/tournaments/' + event;
+const finishes = new Map();
 const sockets = [], errors = [], findings = [];
 let staleActions = 0;
 const status = () => db.prepare('SELECT status FROM tournaments WHERE id=?').get(event)?.status;
@@ -57,6 +58,10 @@ try {
     const acted = new Set(); let assigned = null;
     sock.ws.on('message', raw => {
       const m = JSON.parse(raw);
+      if (m.type === 'tournament_finish') {
+        if (m.finish.id !== e.id || m.tableId !== assigned || m.tournamentId !== event) errors.push('misdirected finish');
+        finishes.set(e.id, { ...m.finish, tableId: m.tableId });
+      }
       // A bot that answers a frame the server has already moved past is told so; that is the
       // race working as designed, not a fault. Count it, and keep every other error as a finding.
       if (m.type === 'error') { if (/your action was not applied/.test(m.error)) staleActions += 1; else errors.push(m.error); return; }
@@ -88,6 +93,26 @@ try {
   const byKind = {};
   for (const x of tx) byKind[`${x.kind}/${x.currency}`] = (byKind[`${x.kind}/${x.currency}`] || 0) + x.amount;
   const detail = (await srv.get(api)).data;
+  if (event === 'gg-bounty-hunters-pko' && final.status === 'completed') {
+    // Includes clients whose table has already broken. Check the original sockets before reconnecting.
+    const losers = detail.players.filter(p => p.rank > 1);
+    result.personalFinishes = finishes.size;
+    for (const p of losers) {
+      const finish = finishes.get(p.id);
+      const refund = tx.find(x => x.kind === 'bubble_protection' && x.user_id === p.id)?.amount || 0;
+      if (finish?.place !== p.rank || finish.payout !== p.payout || (finish.bountyWon || 0) !== p.bounty ||
+          (finish.bubbleRefund || 0) !== refund) findings.push('incorrect personal result for place ' + p.rank);
+    }
+    const bubble = losers.find(p => tx.some(x => x.kind === 'bubble_protection' && x.user_id === p.id));
+    if (bubble && finishes.has(bubble.id)) {
+      const socket = srv.socket(entrants.find(e => e.id === bubble.id).token);
+      sockets.push(socket);
+      await socket.opened;
+      socket.send({ type: 'join_table', tableId: finishes.get(bubble.id).tableId });
+      const restored = await socket.nextType('tournament_finish');
+      result.restoredRefund = restored.finish.bubbleRefund;
+    }
+  }
   const publishedPool = Number(detail?.prizePool ?? detail?.tournament?.prizePool);
   const prizes = sum(PRIZE_KINDS), bounties = sum(BOUNTY_KINDS);
   const negative = db.prepare('SELECT COUNT(*) n FROM users WHERE balance < 0').get().n;
