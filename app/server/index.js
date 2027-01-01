@@ -3161,10 +3161,12 @@ function makeTournamentRoom(t) {
         // A failed settlement is retried. Never add a wallet prize to the tournament stack
         // or publish a win until both the award and tournament completion have succeeded.
         if (table) {
-          table.tournament.winner = { nick, id: playerId, prize, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
+          const award = { nick, id: playerId, prize, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t),
+            ...ggFinishBounty(table, playerId) };
+          table.tournament.winner = { ...award, ...(room.deal?.status === 'made' ? {dealMade:true} : {}) };
           table.street = 'ended';
           table.nextHandAt = 0;
-          if (!crownEdition) table.emit({ type: 'tourney_win', nick, id: playerId, prize, tableName: table.cfg.name, playChips: isShortDeckBounty(t) || usesFormatPlayWallet(t), ...ggFinishBounty(table, playerId) });
+          if (!crownEdition) table.emit({ type: 'tourney_win', ...award, tableName: table.cfg.name });
         }
         if (table && crownEdition) {
           const certificate = crownCertificates(db,playerId,crownEdition)[0];
@@ -5307,6 +5309,14 @@ const server = http.createServer(async (req, res) => {
         credit: (r, reference) => addTransactionEx(r.id, 'tourney_cancel_refund', r.totalRefund, `Cancelled: ${t.name}`, cur,
           { tournamentId: id, reference, onDuplicate: 'skip' }),
         finish: () => {
+          for (const flight of room?.flights ?? []) {
+            // Private registrations disappear on refund. Retain only the seat ids
+            // needed to return a generic cancellation notice for this flight.
+            const table = LIVE_TABLES.get(flight.id)?.table;
+            const seats = t.private && table ? table.occupiedSeats().map(s => s.player.id) : [];
+            db.prepare('INSERT OR REPLACE INTO cancelled_flights(table_id,tournament_id,run_id,former_seats) VALUES(?,?,?,?)')
+              .run(flight.id, id, t.run_id, JSON.stringify(seats));
+          }
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
@@ -5316,6 +5326,12 @@ const server = http.createServer(async (req, res) => {
         },
       });
       // Only now is the room let go: until the cancellation is written, a retry still finds it.
+      for (const flight of room?.flights ?? []) {
+        const notice = JSON.stringify({ type: 'tournament_cancelled', tableId: flight.id });
+        for (const client of LIVE_TABLES.get(flight.id)?.clients ?? []) {
+          if (client.readyState === 1) client.send(notice);
+        }
+      }
       if (room) disposeTournamentRoom(id, { force: true });
       return json(res, 200, { ok: true, refunded: refunds.length + ownRefunds, refunds, ...(dealAwards.length ? { dealAwards } : {}) });
     }
@@ -7330,6 +7346,13 @@ wss.on('connection', (ws, req) => {
           for (const [id, room] of TOURNAMENT_ROOMS) {
             const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
             if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        if (typeof msg.tableId === 'string' && msg.tableId.startsWith('tourney-')) {
+          const cancelled = db.prepare(`SELECT t.id, f.former_seats FROM cancelled_flights f JOIN tournaments t
+            ON t.id=f.tournament_id AND t.run_id=f.run_id WHERE f.table_id=? AND t.status='completed'`).get(msg.tableId);
+          if (cancelled && (canViewTournament(cancelled.id, ws.userId) || (ws.userId && JSON.parse(cancelled.former_seats).includes(ws.userId)))) {
+            return ws.send(JSON.stringify({ type: 'tournament_cancelled', tableId: msg.tableId }));
           }
         }
         return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));

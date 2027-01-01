@@ -57,5 +57,13 @@ test('a blocked prize cannot announce a winner or increase the stack on retries'
     assert.deepEqual(notices,[294]);
     assert.deepEqual(wins().sort(),ids);
     assert.equal(await srv.balance(token),before+588);
+    await socket.close();
+    socket = srv.socket(token);
+    await socket.opened;
+    socket.send({type:'join_table',tableId:'tourney-audit-east',rejoin:true});
+    const returned = await socket.nextType('state');
+    assert.equal(returned.state.tournament.winner.id, players[0].id);
+    assert.equal(returned.state.tournament.winner.prize, 294);
+    assert.equal(await srv.balance(token),before+588);
   } finally { await socket?.close(); db.close(); await srv.stop(); }
 });
