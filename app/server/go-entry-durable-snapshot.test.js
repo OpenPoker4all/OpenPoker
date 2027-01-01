@@ -8,7 +8,10 @@ import { startServer, sleep } from './test-helpers.js';
 
 test('Go entry durably snapshots qualifying stacks before the first hand settles', async () => {
   const clock = join(tmpdir(), `dangg-go-clock-${process.pid}.mjs`);
-  writeFileSync(clock, "Date.now = () => Date.parse('2026-12-02T00:00:00.000Z');\n");
+  // SQLite checks session expiry against wall time. Freeze today's UTC midnight
+  // so the Flight H cutoff stays exact without eventually expiring every signup.
+  const cutoff = new Date().setUTCHours(0, 0, 0, 0);
+  writeFileSync(clock, `Date.now = () => ${cutoff};\n`);
   const srv = await startServer({ env: {
     GGPOKER_TOURNEY_SCHEDULER_MS: '50',
     NODE_OPTIONS: `--import=${clock}`,
@@ -17,7 +20,7 @@ test('Go entry durably snapshots qualifying stacks before the first hand settles
   db.exec('PRAGMA busy_timeout = 5000');
   const id = 'go-durable-entry';
   try {
-    db.prepare("INSERT INTO tournaments(id,name,game,ruleset,buyin,fee,max_players,start_at,status,enabled,starting_stack,blind_speed,play_money,chip_economy) VALUES(?, 'Durable Go','holdem','play_flip_go',100,0,9,?,'registering',1,10000,8,1,0)").run(id, '2026-12-03T00:00:00.000Z');
+    db.prepare("INSERT INTO tournaments(id,name,game,ruleset,buyin,fee,max_players,start_at,status,enabled,starting_stack,blind_speed,play_money,chip_economy) VALUES(?, 'Durable Go','holdem','play_flip_go',100,0,9,?,'registering',1,10000,8,1,0)").run(id, new Date(cutoff + 86400000).toISOString());
     const users = [];
     for (let i = 0; i < 9; i++) {
       const signup = await srv.post('/api/auth/register', { body: { login: `godurable${i}`, nick: `Go durable ${i}`, password: 'disposable-pass' } });
@@ -28,7 +31,7 @@ test('Go entry durably snapshots qualifying stacks before the first hand settles
       const registered = await srv.post(`/api/tournaments/${id}/register`, { token: signup.data.token, body: { flight: 8, stacks } });
       assert.equal(registered.status, 200, JSON.stringify(registered.data));
     }
-    db.prepare("UPDATE tournaments SET status='running',start_at='2026-12-01T23:05:00.000Z' WHERE id=?").run(id);
+    db.prepare("UPDATE tournaments SET status='running',start_at=? WHERE id=?").run(new Date(cutoff - 55 * 60000).toISOString(), id);
     db.prepare('INSERT INTO flip_event_state(event,stage) VALUES(?,?)').run(id, 'multi');
     for (let i = 0; i < 100 && !db.prepare('SELECT 1 FROM tourney_state WHERE tournament_id=?').get(id); i++) await sleep(50);
     const saved = db.prepare('SELECT state FROM tourney_state WHERE tournament_id=?').get(id);
@@ -46,7 +49,7 @@ test('Go entry durably snapshots qualifying stacks before the first hand settles
     assert.equal(stage(), 'go_skipped');
     const lobby = await srv.get('/api/tournaments/' + id);
     assert.equal(lobby.status, 200);
-    assert.equal(lobby.data.tournament.go_starts_at, Date.parse('2026-12-02T00:00:00Z'),
+    assert.equal(lobby.data.tournament.go_starts_at, cutoff,
       'public Go time must match actual seating at the Flight H cutoff');
     const outsider = await srv.post('/api/auth/register', {body:{login:'outsidego',nick:'Outside Go',password:'disposable-pass'}});
     assert.equal(outsider.status,200);
