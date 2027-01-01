@@ -205,6 +205,11 @@ function init() {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (tournament_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS cancelled_flights (
+    table_id TEXT PRIMARY KEY,
+    tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS tourney_state (
     tournament_id TEXT PRIMARY KEY,
     state TEXT NOT NULL,

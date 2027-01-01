@@ -5307,6 +5307,10 @@ const server = http.createServer(async (req, res) => {
         credit: (r, reference) => addTransactionEx(r.id, 'tourney_cancel_refund', r.totalRefund, `Cancelled: ${t.name}`, cur,
           { tournamentId: id, reference, onDuplicate: 'skip' }),
         finish: () => {
+          for (const flight of room?.flights ?? []) {
+            db.prepare('INSERT OR REPLACE INTO cancelled_flights(table_id,tournament_id,run_id) VALUES(?,?,?)')
+              .run(flight.id, id, t.run_id);
+          }
           db.prepare('DELETE FROM tourney_regs WHERE tournament_id = ?').run(id);
           // A cancelled final has settled with its qualifiers; what it took is not left for the next.
           if (running && t.phase_type === 'final' && t.phase_group) releasePhaseEntries(db, t.phase_group, phaseRunKey(t));
@@ -5316,6 +5320,12 @@ const server = http.createServer(async (req, res) => {
         },
       });
       // Only now is the room let go: until the cancellation is written, a retry still finds it.
+      for (const flight of room?.flights ?? []) {
+        const notice = JSON.stringify({ type: 'tournament_cancelled', tableId: flight.id });
+        for (const client of LIVE_TABLES.get(flight.id)?.clients ?? []) {
+          if (client.readyState === 1) client.send(notice);
+        }
+      }
       if (room) disposeTournamentRoom(id, { force: true });
       return json(res, 200, { ok: true, refunded: refunds.length + ownRefunds, refunds, ...(dealAwards.length ? { dealAwards } : {}) });
     }
@@ -7330,6 +7340,13 @@ wss.on('connection', (ws, req) => {
           for (const [id, room] of TOURNAMENT_ROOMS) {
             const redirect = room.redirectFromRetiredFlight(msg.tableId, ws.userId);
             if (redirect && canViewTournament(id, ws.userId)) return ws.send(JSON.stringify(redirect));
+          }
+        }
+        if (typeof msg.tableId === 'string' && msg.tableId.startsWith('tourney-')) {
+          const cancelled = db.prepare(`SELECT t.id FROM cancelled_flights f JOIN tournaments t
+            ON t.id=f.tournament_id AND t.run_id=f.run_id WHERE f.table_id=? AND t.status='completed'`).get(msg.tableId);
+          if (cancelled && canViewTournament(cancelled.id, ws.userId)) {
+            return ws.send(JSON.stringify({ type: 'tournament_cancelled', tableId: msg.tableId }));
           }
         }
         return ws.send(JSON.stringify({ type: 'error', error: 'table not found' }));
