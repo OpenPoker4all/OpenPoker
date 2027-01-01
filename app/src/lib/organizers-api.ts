@@ -6,7 +6,7 @@ export type OrganizerClub = {
   ownerId: number; membershipActive: boolean; nick: string; avatar: string; country: string; name: string; description: string;
   slug?: string; casinoUrl?: string; previewPath?: string; badge?: ClubChipBadgeSpec | null;
   /** What joining costs now. 0 for every Club while the server has paid entry switched off (`paidEntryEnabled` false). */
-  entryFeeCents: number; paidEntryEnabled?: boolean; verifiedMembershipAvailable?: boolean; paidEntryAvailable?: boolean; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
+  entryFeeCents: number; paidEntryEnabled?: boolean; optionalVerificationEnabled?: boolean; verifiedMembershipAvailable?: boolean; paidEntryAvailable?: boolean; chipUnit?: string; chipUnitNote?: string; memberCount: number; hands30d: number; tournamentEntrants30d: number;
   maxTournamentEntrants: number; cashChipRake30d: number; score: number; pluginsUsed: number; reputation: { votes: number; stars: number | null }; membershipStatus?: ClubMembershipStatus;
   /** The Club lets new members in free for a week. */
   freeWeekOffered?: boolean;
