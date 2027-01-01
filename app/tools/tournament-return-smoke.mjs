@@ -55,6 +55,12 @@ async function check(mode) {
     if (mode === 'back') {
       await Promise.all(pages.map(async (page, index) => {
         await page.waitForSelector('.tl-actions .tl-btn.go');
+        const network = await page.createCDPSession();
+        const frames = [];
+        network.on('Network.webSocketFrameSent', ({ response }) => {
+          if (response.opcode === 1) frames.push(response.payloadData);
+        });
+        await network.send('Network.enable');
         await page.$eval('.tl-actions .tl-btn.go', button => button.click());
         await page.waitForSelector('.seat-lobby');
         if (index === 1) {
@@ -65,11 +71,17 @@ async function check(mode) {
           assert.doesNotMatch(warning, /returned to your balance/);
           await page.$eval('.modal-foot .btn-dark', button => button.click());
         }
+        // The lobby list can load later. Check what the table actually sent on
+        // unmount and confirm the server still offers the same seat.
+        const table = await page.evaluate(() => location.hash.split('?')[0]);
         await page.goBack();
-        await page.waitForFunction(() => location.hash.startsWith('#/tournaments'));
-        await page.waitForSelector('.tl-actions .tl-btn.go', { timeout: 5000 });
+        await page.waitForFunction(() => location.hash.startsWith('#/tournaments') && !document.querySelector('.seat-lobby'));
         const resumed = await srv.post(route + '/play', { token: tokens[index] });
         assert.equal(resumed.status, 200, 'Back must not surrender the seat');
+        assert.equal('#/table/' + resumed.data.tableId, table);
+        assert.ok(frames.some(data => data.includes('join_table')));
+        assert.ok(!frames.some(data => data.includes('leave_table')));
+        await network.detach();
       }));
       console.log(mode, 'passed at 390 and 1440');
       return;
