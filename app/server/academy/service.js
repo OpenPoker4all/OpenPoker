@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { newGame, play, snapshot } from './game.js';
+import { progress } from './checkpoint.js';
 import { reportMailer } from './mail.js';
 
 const hour = 3600000;
@@ -110,6 +111,7 @@ export function createAcademy(db, send = reportMailer(), now = Date.now) {
     if (!input || typeof input !== 'object' || limit('actions:' + owner, 150, 60000))
       return fail('Please wait a minute and try again.');
     const { op, id, turn, email, code, emailReport } = input;
+    if (op === 'progress') return { progress: progress(input.bot) };
     if (op === 'code') return verify(owner, network, email);
     const latest = db
       .prepare(

@@ -1,4 +1,5 @@
 export type AcademyState = {
+  progress?: Training | null;
   ready?: boolean;
   requested?: boolean;
   mailAvailable?: boolean;
@@ -23,4 +24,11 @@ export type AcademyState = {
   full?: string;
   standings?: { place: number; name: string }[];
   hands?: { number: number; summary: string; decisions: { name: string; text: string }[] }[];
+};
+type Benchmark = { events: number; n: number; baseline: number; delta: number; margin: number; time: number };
+export type Training = {
+  saved: number;
+  events: number;
+  bots: { id: number; name: string; style: string; latest: Benchmark }[];
+  history?: Benchmark[];
 };
