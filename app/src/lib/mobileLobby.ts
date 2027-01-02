@@ -72,6 +72,8 @@ type PrizeSource = {
   readonly chip_economy?: number | boolean | null;
   readonly bounty?: number | null;
   readonly prizePool?: number | null;
+  readonly extra_prize_pool?: number | null;
+  readonly reload_pool?: number | null;
   readonly ruleset?: string | null;
 };
 
@@ -96,10 +98,7 @@ export function prizeShown(t: PrizeSource): PrizeShown {
     return freerollWithoutPool(t, amount) ? { kind: 'none' } : { kind: 'chips', amount };
   }
   if (String(t.mode || '').toUpperCase() === 'SATELLITE') return { kind: 'ticket' };
-  // Standard events include fees in their pool. GG events reserve fees and bounties separately.
-  const pool = t.payout_curve === 'gg' || t.ruleset === 'play_short_deck_pko'
-    ? listedPrizePool(t)
-    : t.prizePool != null ? Number(t.prizePool) : Math.max(Number(t.gtd) || 0, entrants * ((Number(t.buyin) || 0) + (Number(t.fee) || 0)));
+  const pool = listedPrizePool(t);
   return pool > 0 ? { kind: 'money', amount: pool } : { kind: 'none' };
 }
 

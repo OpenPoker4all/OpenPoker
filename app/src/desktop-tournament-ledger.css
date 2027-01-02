@@ -172,9 +172,9 @@
   .tref-rows .tref-players.empty .tref-seat-fill { opacity: .6; }
 
   /* Prize: right-aligned so the amounts line up by their last digit, large gold foil, and a small
-     gold "GTD" seal before it when the prize is guaranteed. A zero prize is quiet grey. */
+     gold minimum below it when the prize is guaranteed. A zero prize is quiet grey. */
   .tref-rows .tref-prize {
-    display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 6px;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px;
     padding: 0 4px 0 8px; filter: none; background: none; color: inherit; min-width: 0;
   }
   .tref-rows .tref-prize-amount {
@@ -256,7 +256,7 @@
 @keyframes tlGlint { 0%, 55% { --tl-glint: -30%; } 100% { --tl-glint: 130%; } }
 @media (min-width: 761px) and (max-width: 1180px) {
   .tref-main { --tl-cols: 108px minmax(0, 1fr) 80px 92px 112px; }
-  .tref-rows .tref-prize-gtd { display: none; }
+  .tref-rows .tref-prize-gtd { letter-spacing: 0; }
   .tref-rows .tref-buyin { padding-left: 8px; gap: 5px; }
   .tref-rows .tref-free { padding: 0 6px; font-size: 9px; letter-spacing: .02em; }
 }

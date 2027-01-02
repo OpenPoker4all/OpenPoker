@@ -2671,6 +2671,15 @@ function finalCancellationProblem(t) {
   return null;
 }
 
+function guaranteeLocked(t) {
+  if (t.status === 'running' || t.status === 'paused') return true;
+  if (t.status !== 'registering') return false;
+  if (t.entrants > 0 || houseEventHadHumans(t.id)) return true;
+  if (t.phase_type !== 'final' || !t.phase_group) return false;
+  return phaseFundingTotal(db, t.phase_group) > 0 || !!db.prepare(`SELECT 1 FROM tournaments
+    WHERE phase_group=? AND phase_type='day1' AND status IN ('registering','running','paused') AND entrants>0 LIMIT 1`).get(t.phase_group);
+}
+
 function finalLobbyRow(t, qualifiers) {
   if (t.phase_type !== 'final' || !t.phase_group) return t;
   // This is a display count. Pricing these seats as fresh entries would add a second buy-in.
@@ -4801,7 +4810,15 @@ const server = http.createServer(async (req, res) => {
       const regs = [...regSet];
       const bots = botEntrants();
       const lookup = ticketLookup(db, u?.id);
-      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(finalLobbyRow(t), bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, ...(isMysteryBattle(t) ? {prizePool:tournamentPrizePool(t)} : {}), entryTicket: entryTicket(t, lookup)}), registered: regs });
+      const tournaments = visible.map(event => {
+        const t = withBotCount(finalLobbyRow(event), bots);
+        // Final Day already has a funded pool. Its qualifier count is not a new set of buy-ins.
+        const prizePool = t.prizePool ?? tournamentPrizePool(event);
+        if (isFlipGo(t)) return { ...t, prizePool, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
+        if (isShortDeckBounty(t)) return { ...t, prizePool };
+        return { ...t, prizePool, entryTicket: entryTicket(t, lookup) };
+      });
+      return await jsonLarge(res, 200, { tournaments, registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -7263,6 +7280,10 @@ const server = http.createServer(async (req, res) => {
       // Refused here, before anything below changes the event's room.
       const early = issueLimits.check(a, eventPromise(source, event), { confirmed: isConfirmed(req) });
       if (early) return json(res, early.status, early.body);
+      // Keep the limit check first. Reject before changing the room or recording any issuance.
+      if (source && guarantee !== source.gtd && guaranteeLocked(source)) {
+        return json(res, 409, { error: 'The guarantee is locked after entry or the start of play.' });
+      }
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
         if (current && current.table_size !== b.table_size) {
@@ -7326,7 +7347,7 @@ const server = http.createServer(async (req, res) => {
       const a = requireAdmin(req, res); if (!a) return;
       const tournaments = db.prepare(`SELECT t.*, s.format AS managed_rotation_format
         FROM tournaments t LEFT JOIN play_rotation_slots s ON s.id=t.id ORDER BY t.start_at`).all();
-      return json(res, 200, { tournaments, paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
+      return json(res, 200, { tournaments: tournaments.map(t => ({ ...t, guaranteeLocked: guaranteeLocked(t) })), paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
     }
 
     if (p === '/api/admin/banners' && req.method === 'POST') {

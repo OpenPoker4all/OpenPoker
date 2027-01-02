@@ -253,6 +253,12 @@ export function RulesPanel({ t }: { t: any }) {
         <p>Reach {targetStack.toLocaleString(appLocale())} tournament chips at the end of a hand to qualify. You receive a satellite ticket and leave the tournament; the qualifying stack is removed from play.</p>
         <p>Chips above the target are shared among the remaining players from that hand. Odd chips start with the first eligible player clockwise after the dealer. Paid late entrants receive the same starting tournament stack as every other entry.</p>
         <p>A linked ticket enters its target tournament automatically while that target is available. If it cannot be entered, the ticket stays in your ticket wallet.</p>
+      </> : t.phase_type === 'final' ? <>
+        <p>Qualify through Day 1 to enter the final. There is no additional buy-in.</p>
+        <p>{t.day1_carry_mode === 'combine'
+          ? 'Your qualifying stacks are combined into one starting stack.'
+          : 'You start with your largest qualifying stack from Day 1.'}</p>
+        <p>Qualifiers are seated automatically. Until you open your table, your hands are folded and your blinds are posted.</p>
       </> : <>
         <p>Everyone starts with the same stack. Blinds rise on a clock, and a player who runs out of chips is out. Prizes go to the last players standing, in the order shown on the Prize Pool tab.</p>
         <p>Registered players are seated when the tournament starts. If you are not at your table, your hands are folded and your blinds are posted until you open it.</p>

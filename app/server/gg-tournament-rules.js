@@ -96,13 +96,13 @@ export function ggPayoutSharesBp(entrants) {
   return generateLargeFieldSharesBp(field);
 }
 
-export function ggPaidPlaces(entrants, { mode = 'STANDARD', prizePool = 0, targetBuyin = 0, satelliteSeats = 0 } = {}) {
+export function ggPaidPlaces(entrants, { mode = 'STANDARD', prizePool, targetBuyin = 0, satelliteSeats = 0 } = {}) {
   if (mode === 'SATELLITE') {
     if (satelliteSeats > 0) return satelliteSeats;
     if (targetBuyin > 0 && prizePool > 0) return Math.max(1, Math.floor(prizePool / targetBuyin));
     return 1;
   }
-  return ggPayoutSharesBp(entrants).length;
+  return prizePool == null ? ggPayoutSharesBp(entrants).length : ggPayoutTable(entrants, prizePool).length;
 }
 
 /**
@@ -113,7 +113,7 @@ export function ggPaidPlaces(entrants, { mode = 'STANDARD', prizePool = 0, targe
 export function ggPayoutTable(
   entrants,
   prizePool,
-  { mode = 'STANDARD', ticket = '', targetBuyin = 0, satelliteSeats = 0 } = {},
+  { mode = 'STANDARD', ticket = '', targetBuyin = 0, satelliteSeats = 0, includeUnpaid = false } = {},
 ) {
   const pool = Math.max(0, Math.floor(Number(prizePool) || 0));
   if (mode === 'SATELLITE') {
@@ -134,12 +134,12 @@ export function ggPayoutTable(
     return rows;
   }
   const shares = ggPayoutSharesBp(entrants);
-  const amounts = shares.map((bp) => Math.floor((pool * bp) / BASIS_POINTS));
+  const amounts = shares.map(bp => Number(BigInt(pool) * BigInt(bp) / BigInt(BASIS_POINTS)));
   const remainder = pool - amounts.reduce((a, b) => a + b, 0);
   return amounts.map((amount, index) => ({
     place: index + 1,
     amount: index === 0 ? amount + remainder : amount,
-  }));
+  })).filter(row => includeUnpaid || row.amount > 0);
 }
 
 /* --------------------- G2: Fee exclusion & buy-in splits -------------------- */

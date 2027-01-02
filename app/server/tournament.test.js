@@ -272,7 +272,7 @@ test('payoutTable gives the rounding remainder to 1st', () => {
   assert.deepEqual(payoutTable(5, 10000).map((r) => r.amount), [6667, 3333]);
   assert.deepEqual(payoutTable(2, 10000), [{ place: 1, amount: 10000 }], 'heads-up is winner-take-all');
   assert.deepEqual(payoutTable(1, 500), [{ place: 1, amount: 500 }], 'a lone entrant takes the pool');
-  assert.deepEqual(payoutTable(5, -40).map((r) => r.amount), [0, 0], 'a negative pool pays nothing');
+  assert.deepEqual(payoutTable(5, -40).map((r) => r.amount), [], 'a negative pool pays nothing');
 });
 
 test('satellites without a known seat value still pay one ticket to 1st and no chips', () => {

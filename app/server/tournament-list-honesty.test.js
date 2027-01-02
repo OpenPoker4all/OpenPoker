@@ -167,8 +167,8 @@ test('a cancelled event shows no prize, whatever guarantee or entries its row st
   assert.equal(advertisedGuarantee(null), 0);
   // The GTD tag on the row, the "Guaranteed" mark, the Guarantee and Overlay rows and the Guarantees total.
   assert.doesNotMatch(list, /\.gtd\b/, 'the list quotes a guarantee only through the shared rule');
-  assert.match(list, /\{advertisedGuarantee\(t\) > 0 && <small className="tref-prize-gtd">GTD<\/small>\}/);
-  assert.match(list, /\{advertisedGuarantee\(selected\) > 0 && <em>Guaranteed<\/em>\}/);
+  assert.match(list, /\{advertisedGuarantee\(t\) > 0 && <small className="tref-prize-gtd">\{eventMoney\(t, advertisedGuarantee\(t\)\)\} GTD<\/small>\}/);
+  assert.match(list, /\{advertisedGuarantee\(selected\) > 0 && <em>\{eventMoney\(selected, advertisedGuarantee\(selected\)\)\} guaranteed<\/em>\}/);
   assert.match(list, /reduce\(\(n, t\) => n \+ advertisedGuarantee\(t\) \* /);
   const lobby = read('components/tournaments/TournamentLobby.tsx');
   assert.match(lobby, /const pool = advertisedPrizePool\(live, d\?\.prizePool \?\? /);
@@ -185,4 +185,24 @@ test('the lobby drops a detail it read before the event changed state', () => {
   assert.equal(retainedDetail(detail, { id: 'b', status: 'registering' }), null);
   assert.equal(retainedDetail(null, { id: 'a', status: 'registering' }), null);
   assert.match(read('components/tournaments/TournamentLobby.tsx'), /setD\(\(previous\) => retainedDetail\(previous, t\)\);/);
+});
+
+test('both list fallbacks respect the format, reloads and the guarantee floor', () => {
+  const event = { entrants: 4, buyin: 1000, fee: 100, gtd: 4200 };
+  for (const [row, amount] of [[event, 4400], [{...event, reload_pool: 300}, 4700],
+    [{...event, payout_curve:'gg', extra_prize_pool: 1000}, 5000],
+    [{...event, payout_curve:'gg', extra_prize_pool: 100}, 4200],
+    [{...event, prizePool: 6000}, 6000]]) {
+    assert.equal(listedPrizePool(row), amount);
+    assert.deepEqual(prizeShown(row), { kind: 'money', amount });
+  }
+});
+
+test('tournament editor fits the viewport and marks the funded guarantee as locked', () => {
+  const admin = read('pages/Admin.tsx');
+  const css = read('admin-overview.css');
+  assert.match(admin, /editing.kind === 'tourney'.*tournament-editor/);
+  assert.match(admin, /disabled=\{f === 'gtd' && guaranteeLocked\}/);
+  assert.match(css, /\.modal\.tournament-editor[^{]*\{[^}]*calc\(100vw - 24px\)/);
+  assert.match(css, /\.tournament-editor \.admin-form\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
 });

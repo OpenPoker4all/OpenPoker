@@ -248,6 +248,26 @@ export function paidPlaces(entrants) {
   return Math.max(small, Math.floor((field * PAID_FIELD_PERCENT) / 100));
 }
 
+function firstHarmonicShare(pool, places) {
+  if (!pool || !places) return 0;
+  // Bound the harmonic sum in fixed point. Each division loses less than one unit.
+  // This keeps large fields linear without constructing a huge common denominator.
+  const scale = 1n << 96n;
+  let lower = 0n;
+  for (let rank = 1; rank <= places; rank++) lower += scale / BigInt(rank);
+  const scaled = BigInt(pool) * scale;
+  const share = scaled / lower;
+  if (share === scaled / (lower + BigInt(places))) return Number(share);
+
+  // The bounds straddle a whole chip. Sum the fractions exactly in this case.
+  let numerator = 0n, denominator = 1n;
+  for (let rank = 1n; rank <= places; rank++) {
+    numerator = numerator * rank + denominator;
+    denominator *= rank;
+  }
+  return Number(BigInt(pool) * denominator / numerator);
+}
+
 /**
  * Split `pool` over `places` on a harmonic curve (place n weighs 1/n), so the
  * prize falls steadily down the table: 3 paid is about 55/27/18, and 1st takes
@@ -256,9 +276,10 @@ export function paidPlaces(entrants) {
  * goes to 1st, so amounts never increase down the table.
  */
 export function harmonicSplit(pool, places) {
-  const weights = Array.from({ length: places }, (_, index) => 1 / (index + 1));
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const amounts = weights.map((weight) => Math.floor((pool * weight) / total));
+  // For integer ranks, floor(x / rank) equals floor(floor(x) / rank).
+  // Compute the first share once, without rounding an exact third-place chip down.
+  const first = firstHarmonicShare(pool, places);
+  const amounts = Array.from({ length: places }, (_, index) => Math.floor(first / (index + 1)));
   const remainder = pool - amounts.reduce((sum, amount) => sum + amount, 0);
   return amounts.map((amount, index) => ({ place: index + 1, amount: index === 0 ? amount + remainder : amount }));
 }
@@ -290,7 +311,7 @@ function satelliteTable(entrants, pool, ticket, ticketValue) {
 export function payoutTable(entrants, prizePool, { mode = 'STANDARD', ticket = '', ticketValue = 0 } = {}) {
   const pool = Math.max(0, Math.floor(Number(prizePool) || 0));
   if (mode === 'SATELLITE') return satelliteTable(entrants, pool, ticket, ticketValue);
-  return harmonicSplit(pool, paidPlaces(entrants));
+  return harmonicSplit(pool, paidPlaces(entrants)).filter(row => row.amount > 0);
 }
 
 /** The seat ticket a place earns from a payout table ('' when none). */

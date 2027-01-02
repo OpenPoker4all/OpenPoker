@@ -220,7 +220,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   <div className={'tref-prize' + (prizePoolAmount(t) > 0 ? '' : ' empty')}>
                     <span className="tref-prize-amount">{noPrizeYet(t) ? '—' : eventMoney(t, prizePoolAmount(t))}</span>
                     {bountyFund(t) > 0 && <small>+ {eventMoney(t, bountyFund(t))} KO</small>}
-                    {advertisedGuarantee(t) > 0 && <small className="tref-prize-gtd">GTD</small>}
+                    {advertisedGuarantee(t) > 0 && <small className="tref-prize-gtd">{eventMoney(t, advertisedGuarantee(t))} GTD</small>}
                   </div>
                 </div>
               );
@@ -292,7 +292,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     <small>Prize pool</small>
                     <DetailPool t={selected} />
                     {bountyFund(selected) > 0 && <small>+ {eventMoney(selected, bountyFund(selected))} in bounties</small>}
-                    {advertisedGuarantee(selected) > 0 && <em>Guaranteed</em>}
+                    {advertisedGuarantee(selected) > 0 && <em>{eventMoney(selected, advertisedGuarantee(selected))} guaranteed</em>}
                   </div>}
                 </div>
                 <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>

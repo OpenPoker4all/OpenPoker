@@ -481,8 +481,10 @@ export class TournamentRoom {
       // on the earlier places unpaid.
       const rolled = this.tournament.survivalRollover;
       if (rolled?.amount > 0) {
-        const base = ggPayoutTable(field, Math.max(0, (Number(this.tournament.prizePool) || 0) - rolled.amount), options);
-        return addToTopPlaces(base, rolled.amount, rolled.places);
+        // Preserve the original ranks until the rollover has funded them.
+        const base = ggPayoutTable(field, Math.max(0, (Number(this.tournament.prizePool) || 0) - rolled.amount),
+          { ...options, includeUnpaid: true });
+        return addToTopPlaces(base, rolled.amount, rolled.places).filter(row => row.amount > 0 || row.ticket);
       }
       return ggPayoutTable(field, this.tournament.prizePool, options);
     }
