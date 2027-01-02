@@ -168,10 +168,11 @@ test('all-in showdown: once the pot is paid only winning hands stay face up', as
   assert.match(read('../src/table-show-card.css'), /\.seat \.cards\.mucked \{ animation: muck-away/);
 });
 
-test('phone squeeze: Open is a gold button, not bare text on the felt', () => {
+test('phone squeeze: View my cards fits a responsive gold touch target', () => {
   const css = read('../src/table-phone-layout.css');
   assert.match(css, /\.cardSqueeze\[data-cards\] \.squeezeOpen \{\n  background: linear-gradient\(#f6d77a, #d7a531\) !important; color: #1d1608 !important;/);
-  assert.match(css, /width: 104px;\n  height: 48px;/);
+  assert.match(css, /width: min\(154px, 42vw\);\n  height: 48px;/);
+  assert.match(read('../src/game/squeeze.ts'), /button.textContent = 'View my cards'/);
 });
 
 test('phone home: full-width Bad Beat Jackpot bar, single top-bar online counter, and raised nav clearance', () => {

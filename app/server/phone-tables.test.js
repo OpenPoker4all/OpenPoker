@@ -37,3 +37,26 @@ test('the stepper stays between the table minimum and what the player can cover'
   assert.equal(stepBuyin(t, 80000, 1, 80500), 80500);
   assert.equal(stepBuyin(t, 50000, 1), 50000);
 });
+
+import { byEntryCost, buyinPresets } from '../src/lib/phoneTables.ts';
+
+test('phone offers the cheapest playable stake first and puts waiting lists last', () => {
+  const group = (min_buyin, full = false) => {
+    const t = { min_buyin };
+    return { bestSeat: full ? null : t, tables: [t] };
+  };
+  const rows = [group(50000), group(500,true), group(2000)];
+  assert.deepEqual(rows.sort(byEntryCost).map(g => g.tables[0].min_buyin), [2000,50000,500]);
+});
+
+test('amount buttons include both endpoints and avoid duplicates on narrow ranges', () => {
+  assert.deepEqual(buyinPresets(2000,10000,100), [2000,4000,6000,8000,10000]);
+  assert.deepEqual(buyinPresets(9,10,1), [9,10]);
+  assert.deepEqual(buyinPresets(150,150,100), [150]);
+});
+
+test('buy-in amounts keep cents and thousands exact', async () => {
+  const { playUnits } = await import('../src/lib/phoneTables.ts');
+  assert.equal(playUnits(125050, 'en-US'), '1,250.5');
+  assert.equal(playUnits(2000, 'en-US'), '20');
+});

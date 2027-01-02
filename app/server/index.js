@@ -101,6 +101,7 @@ import { createPlayerLabels, normalizeNoteColor } from './player-labels.js';
 import { createPlayerNotes } from './player-notes.js';
 import { createPropBets, PropBetError, PROP_BET_RULES } from './prop-bets.js';
 import { lobbyOccupancy } from './lobby-occupancy.js';
+import { tableExitSummary } from './table-exit-summary.js';
 import { checkDeposit, depositedToday, depositLimits, rebuyReference } from './play-money.js';
 import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { loadTimeBank, saveTimeBank } from './time-bank-store.js';
@@ -2480,10 +2481,24 @@ function sweepReservedLeaves(entry) {
   for (const id of pendingLeaves(table)) leaveAfterHandNow(table, id);
 }
 
+function exitReceipt(table, id, sessionId) {
+  if (!sessionId || table.tournament || table.spin || usesOrganizerChips(table)) return null;
+  const rows = db.prepare('SELECT kind, amount FROM transactions WHERE user_id = ? AND session_id = ?').all(id, sessionId);
+  return tableExitSummary(rows, db.prepare('SELECT balance FROM users WHERE id = ?').get(id)?.balance);
+}
+
 // opts.forfeit: a Rush fast folder whose folded hand is still running leaves it at once.
 function leaveAfterHandNow(table, id, opts = {}) {
-  table.emit({ type: 'left_after_hand', playerId: id });
+  const sessionId = table.seatOf(id)?.player?.sessionId;
   cashOutSeat(table, id, `Left ${table.cfg.name} after the hand`, opts);
+  const exitSummary = exitReceipt(table, id, sessionId);
+  // Never put a wallet balance in the table's public event stream.
+  for (const client of LIVE_TABLES.get(table.cfg.id)?.clients ?? []) {
+    if (client.userId === id && client.readyState === 1) {
+      client.send(JSON.stringify({ type: 'event', event: { type: 'left_after_hand', playerId: id, exitSummary } }));
+    }
+  }
+  broadcastState(table);
   notifyWaitlist(table.cfg.id);
 }
 
@@ -2670,6 +2685,15 @@ function finalCancellationProblem(t) {
     return 'This final has Day 1 qualifiers or prize funds. Keep the final open for settlement.';
   }
   return null;
+}
+
+function guaranteeLocked(t) {
+  if (t.status === 'running' || t.status === 'paused') return true;
+  if (t.status !== 'registering') return false;
+  if (t.entrants > 0 || houseEventHadHumans(t.id)) return true;
+  if (t.phase_type !== 'final' || !t.phase_group) return false;
+  return phaseFundingTotal(db, t.phase_group) > 0 || !!db.prepare(`SELECT 1 FROM tournaments
+    WHERE phase_group=? AND phase_type='day1' AND status IN ('registering','running','paused') AND entrants>0 LIMIT 1`).get(t.phase_group);
 }
 
 function finalLobbyRow(t, qualifiers) {
@@ -4802,7 +4826,15 @@ const server = http.createServer(async (req, res) => {
       const regs = [...regSet];
       const bots = botEntrants();
       const lookup = ticketLookup(db, u?.id);
-      return await jsonLarge(res, 200, { tournaments: visible.map(t => withBotCount(finalLobbyRow(t), bots)).map(t => isFlipGo(t) || isShortDeckBounty(t) ? {...t,prizePool:tournamentPrizePool(t),...(isFlipGo(t)?{flipEntries:flipEntrySummary(db,t),entry_closes_at:flipFlightClosesAt(t,8)}:{})} : {...t, ...(isMysteryBattle(t) ? {prizePool:tournamentPrizePool(t)} : {}), entryTicket: entryTicket(t, lookup)}), registered: regs });
+      const tournaments = visible.map(event => {
+        const t = withBotCount(finalLobbyRow(event), bots);
+        // Final Day already has a funded pool. Its qualifier count is not a new set of buy-ins.
+        const prizePool = t.prizePool ?? tournamentPrizePool(event);
+        if (isFlipGo(t)) return { ...t, prizePool, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
+        if (isShortDeckBounty(t)) return { ...t, prizePool };
+        return { ...t, prizePool, entryTicket: entryTicket(t, lookup) };
+      });
+      return await jsonLarge(res, 200, { tournaments, registered: regs });
     }
 
     if (p === '/api/tournaments/host' && req.method === 'GET') {
@@ -7264,6 +7296,10 @@ const server = http.createServer(async (req, res) => {
       // Refused here, before anything below changes the event's room.
       const early = issueLimits.check(a, eventPromise(source, event), { confirmed: isConfirmed(req) });
       if (early) return json(res, early.status, early.body);
+      // Keep the limit check first. Reject before changing the room or recording any issuance.
+      if (source && guarantee !== source.gtd && guaranteeLocked(source)) {
+        return json(res, 409, { error: 'The guarantee is locked after entry or the start of play.' });
+      }
       if (b.table_size !== undefined) {
         const current = db.prepare('SELECT table_size,status FROM tournaments WHERE id=?').get(id);
         if (current && current.table_size !== b.table_size) {
@@ -7327,7 +7363,7 @@ const server = http.createServer(async (req, res) => {
       const a = requireAdmin(req, res); if (!a) return;
       const tournaments = db.prepare(`SELECT t.*, s.format AS managed_rotation_format
         FROM tournaments t LEFT JOIN play_rotation_slots s ON s.id=t.id ORDER BY t.start_at`).all();
-      return json(res, 200, { tournaments, paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
+      return json(res, 200, { tournaments: tournaments.map(t => ({ ...t, guaranteeLocked: guaranteeLocked(t) })), paidFlipEnabled:process.env.GGPOKER_FLIP_LIVE_ENABLED==='1' });
     }
 
     if (p === '/api/admin/banners' && req.method === 'POST') {
@@ -7809,6 +7845,7 @@ wss.on('connection', (ws, req) => {
     }
     if (msg.type === 'leave_table') {
       const entry = LIVE_TABLES.get(msg.tableId);
+      let exitSummary = null;
       if (entry) {
         entry.clients.delete(ws);
         ws.tables.delete(msg.tableId);
@@ -7820,7 +7857,11 @@ wss.on('connection', (ws, req) => {
           if (table.progressiveBounty && !table.tournament.winner) {
             const player = table.seatOf(ws.userId).player;
             Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
-          } else cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
+          } else {
+            const sessionId = table.seatOf(ws.userId).player.sessionId;
+            cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
+            if (msg.acknowledge === true) exitSummary = exitReceipt(table, ws.userId, sessionId);
+          }
           notifyWaitlist(msg.tableId);
         } else if (!hadSeat && !hasLiveSocket(entry, ws.userId)) {
           // Leaving the page is not leaving the queue while another tab of the player still shows the table.
@@ -7828,7 +7869,7 @@ wss.on('connection', (ws, req) => {
         }
         broadcastState(table);
       }
-      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId }));
+      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId, exitSummary }));
       return;
     }
     if (msg.type === 'timebank') {

@@ -125,6 +125,7 @@ export function advertisedGuarantee(t: { status?: unknown; gtd?: unknown } | nul
 }
 
 type ListedEvent = {
+  fee?: unknown; extra_prize_pool?: unknown; reload_pool?: unknown;
   status?: unknown; prizePool?: unknown; ruleset?: unknown; payout_curve?: unknown; mode?: unknown;
   bounty?: unknown; buyin?: unknown; gtd?: unknown; entrants?: unknown;
 };
@@ -133,10 +134,14 @@ type ListedEvent = {
 export function listedPrizePool(t: ListedEvent): number {
   if (t.prizePool != null) return advertisedPrizePool(t, t.prizePool);
   const buyin = Number(t.buyin) || 0;
-  const bountyDeduction = (t.ruleset === 'play_short_deck_pko' || (t.payout_curve === 'gg' && (t.mode === 'BOUNTY' || t.mode === 'MYSTERY')))
-    ? Math.min(Number(t.bounty) || Math.floor(buyin / 2), buyin)
-    : 0;
-  return advertisedPrizePool(t, Math.max(Number(t.gtd) || 0, (Number(t.entrants) || 0) * Math.max(0, buyin - bountyDeduction)));
+  const gg = t.payout_curve === 'gg' || t.ruleset === 'play_short_deck_pko';
+  const knockout = t.mode === 'BOUNTY' || t.mode === 'MYSTERY' || t.ruleset === 'play_short_deck_pko';
+  const bounty = Number(t.bounty) || 0;
+  const deduction = bounty > 0 && (!gg || bounty < buyin) ? bounty : Math.floor(buyin / 2);
+  const entry = knockout ? Math.max(0, buyin - deduction) : buyin + (gg ? 0 : Number(t.fee) || 0);
+  const reloads = Number(gg ? t.extra_prize_pool : t.reload_pool) || 0;
+  const funded = (Number(t.entrants) || 0) * entry + reloads;
+  return advertisedPrizePool(t, Math.max(Number(t.gtd) || 0, funded));
 }
 
 // The Short Deck PKO splits each funded entry between placement and knockout prizes.

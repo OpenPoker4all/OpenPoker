@@ -13,7 +13,7 @@ const SOURCES = ['src/components/rewards/OceanLevel.tsx', 'src/components/ocean/
 test('every rank has its own OpenPlayers badge as a WebP file', () => {
   for (const t of OCEAN_TIERS) {
     const url = rankArt(t);
-    assert.equal(url, `/assets/ocean/dangg-rank-${t.name.toLowerCase()}.webp`);
+    assert.equal(url, `/assets/ocean/dangg-rank-${t.rank === 0 ? 'fish' : t.name.toLowerCase()}.webp`);
     const buf = fs.readFileSync(pub(url));
     assert.equal(buf.subarray(0, 4).toString(), 'RIFF');
     assert.equal(buf.subarray(8, 12).toString(), 'WEBP');

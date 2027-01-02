@@ -4,7 +4,8 @@ import { gameSummaries, MOBILE_GAMES } from '../../lib/mobileLobby';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { NavGlyph } from './PhoneIcons';
 import { appLocale } from '../../lib/appLocale';
-import { quickSeatTable } from '../../lib/quickSeat';
+import { playUnits } from '../../lib/phoneTables';
+import { quickBuyIn, quickSeatTable } from '../../lib/quickSeat';
 import { tableStakes } from '../../lib/tableStakes';
 
 import { FRAMED } from '../../lib/framed';
@@ -14,21 +15,28 @@ import { FirstLaunch } from '../FirstLaunch';
 import { useApp } from '../../lib/store';
 
 /** Phone Poker tab: Play now, then one row per game type with live player counts; a tap opens that game's tables. */
-export function MobileGameList({ tables, onPick, onPlayNow }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void; onPlayNow: (table: LobbyTable) => void }) {
-  const { firstLaunch } = useApp();
+export function MobileGameList({ tables, onPick, onPlayNow, onChoose }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void; onChoose: (table: LobbyTable) => void; onPlayNow: (table: LobbyTable) => void }) {
+  const { firstLaunch, user } = useApp();
   const [install, setInstall] = React.useState(false);
   if (install) return <InstallApp backLabel="Continue in browser" onClose={() => setInstall(false)} />;
   const quick = quickSeatTable(tables);
+  const amount = quick && user ? quickBuyIn(quick, user.balance) : null;
   const counts = Object.fromEntries(gameSummaries(tables).map((g) => [g.key, g]));
   return (
     <div className="mg">
       <h1 className="sr-only">Poker games</h1>
       {quick && (
-        <button type="button" className="mg-now" onClick={() => onPlayNow(quick)}>
-          <span><small>Hold'em</small> <small>{tableStakes(quick)}</small></span>
-          <b>Play now</b>
-          <NavGlyph name="poker" size={30} />
-        </button>
+        <div className="mg-entry">
+          <button type="button" className="mg-now" onClick={() => onPlayNow(quick)}>
+            <span><small>Hold'em · Blinds {tableStakes(quick)}</small></span>
+            <b>{amount === null ? 'Choose buy-in' : <>Play now · {playUnits(amount, appLocale())} Play</>}</b>
+            <NavGlyph name="poker" size={30} />
+          </button>
+          <div className="mg-wallet">
+            <span>{amount !== null && user && <strong>{playUnits(user.balance - amount, appLocale())} Play left in wallet</strong>}Free Play Money · no cash value</span>
+            {amount !== null && <button type="button" onClick={() => onChoose(quick)}>Choose amount</button>}
+          </div>
+        </div>
       )}
       {MOBILE_GAMES.map((g) => (
         <button key={g.key} type="button" className="mg-row" onClick={() => onPick(g.key)}>

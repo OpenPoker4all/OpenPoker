@@ -138,12 +138,18 @@ export function explainers(t: any, d: TournamentDetail | null, targetName?: unkn
 export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknown): InfoRow[] {
   const ex = explainers(t, d, targetName);
   const flip=t.ruleset==='play_flip_go';
-  const depth = startingDepth(t, d);
-  const rows: InfoRow[] = [
-    { label: 'Game Type', value: `${gameName(t)} · ${modeName(t)}` },
-    { label: 'Buy-in', value: t.buyin === 0 && t.fee === 0 ? 'Freeroll' : `${financial(t, t.buyin)} + ${financial(t, t.fee)}` },
-    { label: 'Starting Stack', value: flip ? `${Number(t.starting_stack).toLocaleString(appLocale())} tournament chips per purchased stack` : `${Number(t.starting_stack).toLocaleString(appLocale())} tournament chips${depth ? ` (${depth} BB)` : ''}` },
-  ];
+  const finalDay = t.phase_type === 'final';
+  const rows: InfoRow[] = [{ label: 'Game Type', value: `${gameName(t)} · ${modeName(t)}` }];
+  if (finalDay) {
+    rows.push({ label: 'Entry', value: 'By qualification' }, { label: 'Starting Stack', value: 'Carried from Day 1' });
+  } else {
+    const depth = startingDepth(t, d);
+    const chips = Number(t.starting_stack).toLocaleString(appLocale());
+    rows.push(
+      { label: 'Buy-in', value: t.buyin === 0 && t.fee === 0 ? 'Freeroll' : `${financial(t, t.buyin)} + ${financial(t, t.fee)}` },
+      { label: 'Starting Stack', value: flip ? `${chips} tournament chips per purchased stack` : `${chips} tournament chips${depth ? ` (${depth} BB)` : ''}` },
+    );
+  }
   if (t.mode === 'BOUNTY') rows.push({ label: 'Starting bounty', value: financial(t, startingBounty(t)), explain: ex.bounty });
   rows.push(...pkoBountyRows(t, d, (amount) => financial(t, amount)));
   if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery envelopes', value: mysteryEnvelopeValue(t, d, (amount) => financial(t, amount)), explain: ex.mystery });
@@ -151,12 +157,14 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
   if (t.ruleset === 'play_flip_go') rows.push({ label: 'Flip stage', value: 'Every hand all-in', explain: ex.flip });
   else if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });
-  if (d) rows.push({ label: 'Late Reg.', value: lateRegistrationValue(d.lateReg, t.status, timeOf), explain: ex.lateReg });
+  if (d && !finalDay) rows.push({ label: 'Late Reg.', value: lateRegistrationValue(d.lateReg, t.status, timeOf), explain: ex.lateReg });
   if (d) rows.push({ label: 'Blind Interval', value: d.clock?.handsToNextLevel ? 'Hand-based' : flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
   const seats = d?.tables[0]?.seats;
   if (seats) rows.push({ label: 'Table Type', value: `${seats}-max` });
   rows.push({ label: 'Min ~ Max Players', value: `${t.ruleset === 'play_short_deck_pko' ? 3 : (d?.minPlayers ?? 2)} ~ ${Number(t.max_players).toLocaleString(appLocale())}` });
-  if(flip && t.flipEntries){
+  if (finalDay) {
+    rows.push({ label: 'Qualifiers', value: fieldLabel(t) });
+  } else if (flip && t.flipEntries) {
     const counts=t.flipEntries;
     rows.push({label:'Unique players',value:Number(counts.players).toLocaleString(appLocale())},{label:'Stack purchases',value:Number(counts.stacks).toLocaleString(appLocale())},{label:'Flight entries',value:Number(counts.flightRegistrations).toLocaleString(appLocale())});
     rows.push({label:counts.goQualifiers!=null?'Go qualifiers':'Qualified so far',value:Number(counts.goQualifiers ?? counts.qualifiedPlayers).toLocaleString(appLocale())});
@@ -168,7 +176,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     rows.push({label:'Table sizes',value:'6 regular / 7 final'});
     if (t.uniquePlayers != null) rows.push({label:'Unique / re-entries',value:`${t.uniquePlayers} / ${t.reentries}`});
   }
-  if (t.payout_curve === 'gg') {
+  if (t.payout_curve === 'gg' && !finalDay) {
     const bountyPart = (t.mode === 'BOUNTY' || t.mode === 'MYSTERY') ? Math.min(Number(t.bounty) || Math.floor((Number(t.buyin) || 0) / 2), Number(t.buyin) || 0) : 0;
     const prizePart = Math.max(0, (Number(t.buyin) || 0) - bountyPart);
     if (t.buyin > 0) {
@@ -193,6 +201,8 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     if (Number(t.n_stacks) > 1) {
       rows.push({ label: 'N-Stack', value: `${t.n_stacks} stacks (${Number(t.starting_stack).toLocaleString(appLocale())} each) · reserves auto-add at late reg close` });
     }
+  }
+  if (t.payout_curve === 'gg') {
     if (t.break_every_min > 0 && t.break_len_min > 0) {
       rows.push({
         label: 'Breaks',
@@ -206,7 +216,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     }
     if (t.hand_for_hand) rows.push({ label: 'Bubble Play', value: 'Hand-for-Hand synchronized across tables' });
     if (t.featured_final_table) rows.push({ label: 'Featured Final Table', value: '≥40 BB blind rollback · stack-order seat pick · chess clock' });
-    if (t.early_bird_pct > 0) rows.push({ label: 'Early Bird', value: '+' + t.early_bird_pct + '% starting chips for registering before the start' });
+    if (!finalDay && t.early_bird_pct > 0) rows.push({ label: 'Early Bird', value: '+' + t.early_bird_pct + '% starting chips for registering before the start' });
     const protection = bubbleProtectionText(t, t.status === 'registering' || !!d?.lateReg.open);
     if (protection) rows.push({ label: 'Bubble Protection', value: protection });
     if (t.phase_type === 'day1') rows.push({ label: 'Phased Event', value: `Day 1 flight · top ${t.day1_advance_pct || 15}% advance (${t.day1_carry_mode === 'combine' ? 'combine stacks' : 'best stack carries'})` });
@@ -214,7 +224,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     if (t.time_limit_min > 0) rows.push({ label: 'Survival Limit', value: `${t.time_limit_min} min · Top ${t.survival_top_n || 9} advance, busted bounties roll to pool` });
     if (t.mode === 'SATELLITE' && t.target_buyin > 0) rows.push({ label: 'Multi-Seat Satellite', value: `1 seat per ${financial(t, t.target_buyin)} in pool · auto-ends when remaining = seats` });
     if (t.seats_per_table > 0) rows.push({ label: 'Seating', value: `${t.seats_per_table}-max regular${t.final_table_seats ? ` / ${t.final_table_seats}-max final table` : ''}` });
-    if (t.unreg_cutoff_min > 0) rows.push({ label: 'Unregister Cutoff', value: `${t.unreg_cutoff_min} min before start` });
+    if (!finalDay && t.unreg_cutoff_min > 0) rows.push({ label: 'Unregister Cutoff', value: `${t.unreg_cutoff_min} min before start` });
     if (d?.deal?.dealMade) rows.push({ label: 'Final Table Deal', value: 'ICM deal made' });
   }
   if (d && d.payouts.length > 0 && t.mode !== 'SATELLITE') {

@@ -190,7 +190,7 @@ export function createSqueezePanel(
   felt.src = '/assets/squeeze/native-squeeze-felt.png';
   felt.alt = '';
   button.type = 'button';
-  button.textContent = 'Open';
+  button.textContent = 'View my cards';
   button.disabled = true;
   button.className = 'squeezeOpen';
   panel.append(felt, canvas, button);

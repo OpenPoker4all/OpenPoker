@@ -254,6 +254,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const [leaving, setLeaving] = useState(false);
   const ready = connected && stateIsCurrent;
   const [confirmLeave, setConfirmLeave] = useState(false);
+  type ExitReceipt = { buyIn: number; returned: number; net: number; wallet: number };
+  const [exitSummary, setExitSummary] = useState<ExitReceipt | null>(null);
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
   const [tourneyWin, setTourneyWin] = useState<any>(null);
@@ -1003,6 +1005,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       if (evt.playerId === user?.id) {
         leftTable.current = true;
         clearSeatedHere(tableId);
+        if (evt.exitSummary && !parkedRef.current) { setExitSummary(evt.exitSummary); return; }
         toast({ kind: 'info', title: 'Left the table', body: 'The hand is over: your chips went back to your balance.' });
         if (parkedRef.current) onMove();
         else navigate('/');
@@ -1263,6 +1266,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const leave = async () => {
     const ws = wsRef.current;
     if (!ready || leaving || ws?.readyState !== WebSocket.OPEN) return;
+    let receivedSummary: ExitReceipt | null = null;
     setLeaving(true);
     const confirmed = await new Promise<boolean>(resolve => {
       const finish = (ok: boolean) => {
@@ -1275,7 +1279,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
       const receive = (event: MessageEvent) => {
         let msg;
         try { msg = JSON.parse(event.data); } catch { return; }
-        if (msg.type === 'table_left' && msg.tableId === tableId) finish(true);
+        if (msg.type === 'table_left' && msg.tableId === tableId) { receivedSummary = msg.exitSummary || null; finish(true); }
       };
       const timer = window.setTimeout(() => { finish(false); ws.close(); }, LEAVE_TIMEOUT_MS);
       ws.addEventListener('message', receive);
@@ -1292,6 +1296,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
     leftTable.current = true;
     clearSeatedHere(tableId);
     sound.play('click');
+    if (receivedSummary && !parkedRef.current) { setExitSummary(receivedSummary); return; }
     if (parkedRef.current) return onMove();
     // A table in its own window closes with the seat; the lobby window it came from is still open.
     if (openedByAnotherWindow()) window.close();
@@ -1855,7 +1860,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           {!state?.tournament && !state?.spin && (
             <>
               <button disabled={!me} aria-pressed={!!me?.sitOutNextBigBlind} title="Sit out when the big blind would reach you" onClick={() => send({ type: 'option', tableId, sitOutNextBigBlind: !me?.sitOutNextBigBlind })}>{me?.sitOutNextBigBlind ? '✓ ' : ''}Sit out next big blind</button>
-              <button disabled={!me} aria-pressed={!!me?.leaveAfterHand} title="Cash out automatically when this hand ends" onClick={() => send({ type: 'option', tableId, leaveAfterHand: !me?.leaveAfterHand })}>{me?.leaveAfterHand ? '✓ ' : ''}Leave table after this hand</button>
+              <button disabled={!me} aria-pressed={!!me?.leaveAfterHand} title="Cash out automatically when this hand ends" onClick={() => send({ type: 'option', tableId, leaveAfterHand: !me?.leaveAfterHand })}>{me?.leaveAfterHand ? 'Leaving after this hand · Cancel' : 'Leave table after this hand'}</button>
             </>
           )}
           <button disabled={!me} aria-pressed={!!me?.sitOutAll} title="Sit out next hand at every table you are seated at" onClick={() => send({ type: 'sit_out_all', value: !me?.sitOutAll })}>{me?.sitOutAll ? '✓ ' : ''}Sit out at all tables</button>
@@ -2704,6 +2709,20 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
               {!ready && <span role="status">Reconnect before leaving.</span>}
               <button className="btn btn-red" disabled={!ready || leaving} onClick={leave}>{leaving ? 'Leaving…' : 'Leave table'}</button>
             </div>
+          </div>
+        </div>
+      )}
+      {exitSummary && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Table exit summary">
+          <div className="modal session-receipt">
+            <div className="modal-head"><h3>Play Money session summary</h3></div>
+            <div className="modal-body">
+              <div className="between"><span>Buy-in + top-ups</span><b>{playMoney(exitSummary.buyIn)}</b></div>
+              <div className="between"><span>Returned to wallet</span><b>{playMoney(exitSummary.returned)}</b></div>
+              <div className="between"><span>Session result</span><b>{exitSummary.net > 0 && '+'}{playMoney(exitSummary.net)}</b></div>
+              <div className="between"><span>Wallet balance</span><b>{playMoney(exitSummary.wallet)}</b></div>
+            </div>
+            <div className="modal-foot"><button className="btn btn-gold" onClick={() => { setExitSummary(null); if (openedByAnotherWindow()) window.close(); else navigate('/?play=1'); }}>Back to lobby</button></div>
           </div>
         </div>
       )}
