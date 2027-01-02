@@ -48,7 +48,7 @@ export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_playe
     endsAt,
     closesAtLevel: endsAt == null ? null : Math.min(t.ruleset === 'play_flip_go' && !t.chip_economy ? flipGoLevels.length : (levels.length || MAX_TOURNAMENT_LEVEL), levelsElapsed(breakSchedule(t), startAt, endsAt, levelMin * MINUTE) + 1),
     full,
-    open: !t.itm_closed && !full && endsAt != null && now < endsAt && ['registering', 'running'].includes(t.status),
+    open: t.phase_type !== 'final' && !t.itm_closed && !full && endsAt != null && now < endsAt && ['registering', 'running'].includes(t.status),
   };
 }
 

@@ -6,7 +6,7 @@ import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
 import { bountyEntryRule } from '../../lib/pkoLobby';
-import { bigBlinds, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
+import { bigBlinds, flightQualification, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
 import { appLocale } from '../../lib/appLocale';
 
 /** ⓘ button that opens a short explainer pop-up. */
@@ -112,9 +112,14 @@ export function PrizePanel({ d, chipEconomy = false, targetName }: { d: Tourname
   if (!d) return <p className="tl-empty">Loading prizes…</p>;
   const preview=d.tournament.flipEntries && d.tournament.flipEntries.goQualifiers==null;
   const fmt = (n: number) => chipEconomy ? cashChips(n) : eventPlayMoney(d.tournament, n);
-  if (freerollWithoutPool(d.tournament, advertisedPrizePool(d.tournament, d.prizePool)) && !d.mysteryPool) return <p className="tl-empty">This freeroll has no prize pool.</p>;
   // The planned payout table of a cancelled event would promise prizes that are no longer on offer.
   if (d.tournament.status === 'cancelled') return <p className="tl-empty">{NO_POOL_TEXT}</p>;
+  if (d.tournament.phase_type === 'day1') return <div className="tl-note" role="note">
+    <b>Day 1 qualifying flight</b>
+    <p>{flightQualification(d.tournament)}</p>
+    {d.tournament.gtd > 0 && <p>Final guarantee · {fmt(d.tournament.gtd)}</p>}
+  </div>;
+  if (freerollWithoutPool(d.tournament, advertisedPrizePool(d.tournament, d.prizePool)) && !d.mysteryPool) return <p className="tl-empty">This freeroll has no prize pool.</p>;
   if(d.settledAwards) return <><div className="tl-prize-head"><span>Prize Pool</span><b>{fmt(d.prizePool)}</b><small>Final payouts</small></div>
     <table className="tl-grid"><thead><tr><th>Place</th><th>Player</th><th>Paid</th></tr></thead><tbody>
       {d.settledAwards.map(p=><tr key={p.id}><td>{p.place==null?'—':placeLabel(p.place)}</td><td>{p.nick}</td><td className="gold">{fmt(p.amount)}</td></tr>)}
@@ -253,7 +258,8 @@ export function RulesPanel({ t }: { t: any }) {
         <p>Reach {targetStack.toLocaleString(appLocale())} tournament chips at the end of a hand to qualify. You receive a satellite ticket and leave the tournament; the qualifying stack is removed from play.</p>
         <p>Chips above the target are shared among the remaining players from that hand. Odd chips start with the first eligible player clockwise after the dealer. Paid late entrants receive the same starting tournament stack as every other entry.</p>
         <p>A linked ticket enters its target tournament automatically while that target is available. If it cannot be entered, the ticket stays in your ticket wallet.</p>
-      </> : t.phase_type === 'final' ? <>
+      </> : t.phase_type === 'day1' ? <p>{flightQualification(t)}</p>
+      : t.phase_type === 'final' ? <>
         <p>Qualify through Day 1 to enter the final. There is no additional buy-in.</p>
         <p>{t.day1_carry_mode === 'combine'
           ? 'Your qualifying stacks are combined into one starting stack.'

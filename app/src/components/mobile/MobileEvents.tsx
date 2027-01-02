@@ -6,7 +6,7 @@ import { tournamentMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { bountyFund } from '../../lib/tournamentPrizes';
 import { eventClock, mobileEventOrder, prizeShown } from '../../lib/mobileLobby';
-import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, registrationOpen, tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { TournamentCategoryRail } from '../TournamentFilterBar';
 import { MobileFilterSheet } from './MobileFilterSheet';
@@ -89,6 +89,7 @@ const startLabel = (iso: string) => new Date(iso).toLocaleString(appLocale(), { 
 function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: number; onOpen: (card: HTMLElement) => void }) {
   const bounties = bountyFund(t);
   const clock = eventClock(t, now);
+  const band = buyinBandOf(t);
   const tone = bannerTone(t);
   const completed = t.status === 'completed';
   return (
@@ -108,7 +109,9 @@ function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: nu
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
         <span className="me-meta me-when"><span className="sr-only">Starts: </span>{startLabel(t.start_at)}</span>
-        <span className="me-meta">Buy-in: {t.buyin === 0 && !t.fee ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t,t.buyin + t.fee))}</span>
+        <span className="me-meta">{band === 'qualification' ? 'By qualification' : <>
+          Buy-in: {band === 'free' ? 'Freeroll' : t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t, t.buyin + t.fee)}
+        </>}</span>
         <span className="me-entrants"><NavGlyph name="people" size={16} />{fieldLabel({ entrants: t.flipEntries?.players ?? t.entrants, bots: t.bots })}</span>
         {tournamentFormatBadges(t, 2).length > 0 && (
           <span className="me-badges">
@@ -118,7 +121,8 @@ function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: nu
           </span>
         )}
       </span>
-      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b>{bounties > 0 && <small>+ {wholeMoney(t, bounties)} KO</small>}</span>
+      {t.phase_type === 'day1' && t.status !== 'cancelled' ? <span className="me-prize"><small>Advance</small><b>Top {t.day1_advance_pct || 15}%</b></span> :
+      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b>{bounties > 0 && <small>+ {wholeMoney(t, bounties)} KO</small>}</span>}
     </button>
   );
 }
@@ -165,9 +169,10 @@ export function MobileEvents({ list, registered, featured, heroArt, filters, onF
     root.addEventListener('scroll', onScroll, { passive: true });
     return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const isFreeOpen = (t: any) => (t.status === 'registering' || t.status === 'running') && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
+  const isFreeOpen = (t: any) => buyinBandOf(t) === 'free' && registrationOpen(t, now);
   const joined = orderedEvents.find(t => registered.includes(t.id) && (t.status === 'registering' || t.status === 'running'));
-  const promo = joined ?? orderedEvents.find(t => isFreeOpen(t) && (t.status === 'registering' || eventClock(t, now).tone === 'late'));
+  const promo = joined ?? orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
+    ?? orderedEvents.find(isFreeOpen);
   const activeEvents = orderedEvents.filter((t) => t.status === 'running' || t.status === 'registering');
   const completedEvents = orderedEvents.filter((t) => t.status !== 'running' && t.status !== 'registering');
   const shownEvents = [...activeEvents, ...completedEvents.slice(0, completedLimit)];

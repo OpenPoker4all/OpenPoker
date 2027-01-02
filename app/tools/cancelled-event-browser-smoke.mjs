@@ -80,6 +80,7 @@ try {
   assert.ok(openShown.panelGuaranteed, 'and "Guaranteed" in its detail panel');
   assert.match(openShown.rowPrize, NON_ZERO);
   assert.match(openShown.guarantee, NON_ZERO);
+  assert.equal(openShown.overlay, openShown.guarantee, 'without entries the full open guarantee is an overlay');
 
   const cancelledShown = await shownInList(CANCELLED);
   await list.screenshot({ path: path.join(artifacts, 'cancelled-list-detail.png') });
