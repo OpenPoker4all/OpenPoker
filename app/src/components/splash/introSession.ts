@@ -1,4 +1,4 @@
-/** Session flag: Dan's startup card has been shown in this browser session. */
+/** Browser-only preference. No account identifier or authentication data. */
 export const INTRO_SEEN_KEY = 'openplayers.intro-seen';
 /** A tap this soon after the card leaves on its own was aimed at the card, not the app. */
 export const TAP_GUARD_MS = 500;

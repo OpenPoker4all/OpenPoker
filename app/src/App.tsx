@@ -103,7 +103,7 @@ export default function App() {
       const query = new URLSearchParams({ form: 'login', returnTo: path.slice(1) });
       navigate('/login?' + query);
     }} />}
-    <LoadingScreen ready={!loading} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || (!loading && (!user || path === '/login')) || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
+    <LoadingScreen ready={!loading} entered={!!user} card={brand.intro} cardWide={brand.introWide} cardMs={brand.introSeconds * 1000} bypass={publicTenant || (!loading && (!user || path === '/login')) || ['/marketplace', '/presentation'].includes(path) || isEmailLinkPath(path) || (!!user && path.startsWith('/table/'))}><AppContent /></LoadingScreen>
   </>;
 }
 

@@ -17,7 +17,7 @@ try {
   const executablePath=process.env.CHROME_PATH || (existsSync(mac)?mac:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim());
   browser=await puppeteer.launch({executablePath,headless:true,args:['--no-sandbox']});
   for (const width of [390,320]) {
-    // Returning players still see the configured poster. Keep its session out of the first-visit checks.
+    // A fresh browser with a restored account sees the configured poster once. Keep its session out of the first-visit checks.
     const returning = await browser.createBrowserContext();
     const guest = await (await fetch(sandbox.api + '/api/auth/guest', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'})).json();
     let page = await returning.newPage();
@@ -66,6 +66,18 @@ try {
     // The card leaves with a plain fade: no particle layer over it.
     assert.equal(await page.$('.ls-particles'),null);
     await page.waitForSelector('.ls',{hidden:true});
+    // A new tab has no sessionStorage. Check the real transition, including reduced motion.
+    const next = await returning.newPage();
+    await next.setViewport({width,height:760});
+    await next.evaluateOnNewDocument(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('.ls-card')) window.sawRepeatCard = true;
+      }).observe(document, { subtree: true, childList: true });
+    });
+    await next.goto(sandbox.url);
+    await next.waitForSelector('.ls', { hidden:true });
+    assert.equal(await next.evaluate(() => Boolean(window.sawRepeatCard)), false, 'a new tab must not replay the intro');
+    assert.equal(await next.$('.ls-content[inert]'), null);
     await returning.close();
     page = await browser.newPage();
     page.on('pageerror',e=>errors.push(e.message));
