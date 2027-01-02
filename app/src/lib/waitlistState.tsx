@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, WaitlistOffer, WaitlistQueue, WaitlistUpdateEvent } from './api';
+import { api, WaitlistOffer, WaitlistQueue, WaitlistTarget, WaitlistUpdateEvent } from './api';
 import { useApp } from './store';
 import { applyQueueUpdate, offerSecondsLeft } from './waitlist';
 
@@ -13,10 +13,10 @@ type WaitlistState = {
   queues: WaitlistQueue[];
   offer: WaitlistOffer | null;
   refresh: () => Promise<void>;
-  /** Hide the current offer (Pass, or after taking the seat). The hold then lapses server-side. */
+  /** Hide the dialog while opening the table or after claiming the seat. */
   dismissOffer: () => void;
   /** Leave a queue and drop it locally; throws the API error to the caller. */
-  leaveQueue: (q: WaitlistQueue) => Promise<void>;
+  leaveQueue: (q: WaitlistTarget & { queueKey: string }) => Promise<void>;
   /** Caller's position at a table (0 = not queued). */
   tablePosition: (tableId: string) => number;
   /** Caller's position in a lobby group (0 = not queued). */
@@ -48,7 +48,7 @@ export function WaitlistProvider({ children }: { children: React.ReactNode }) {
       const r = await api.myWaitlists();
       setQueues(r.queues || []);
       const live = (r.offers || []).find((o) => isLive(o)) || null;
-      setOffer((prev) => (live && prev && prev.tableId === live.tableId && prev.seat === live.seat ? prev : live));
+      setOffer((prev) => (live && prev && prev.tableId === live.tableId && prev.seat === live.seat && prev.deadline === live.deadline ? prev : live));
     } catch {
       // Keep the last known state; the stream and the next refresh will correct it.
     }
@@ -96,10 +96,11 @@ export function WaitlistProvider({ children }: { children: React.ReactNode }) {
 
   const dismissOffer = useCallback(() => setOffer(null), []);
 
-  const leaveQueue = useCallback(async (q: WaitlistQueue) => {
+  const leaveQueue = useCallback(async (q: WaitlistTarget & { queueKey: string }) => {
     if (q.kind === 'table') await api.leaveTableWaitlist(q.tableId);
     else await api.leaveGroupWaitlist(q.groupKey);
     setQueues((prev) => prev.filter((x) => x.queueKey !== q.queueKey));
+    setOffer(prev => prev?.queueKey === q.queueKey ? null : prev);
   }, []);
 
   const tablePosition = useCallback(

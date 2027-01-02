@@ -165,7 +165,16 @@
 .tl-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tl-ring--late small, .tl-ring--late b, .tl-ring--late span, .tl-ring--late em { position: relative; }
 .tl-ring-left { font-size: 13px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.tl-ring--late em { display: none; }
+/* Late registration shares the ring with the live clocks; keep both upcoming
+   timers visible so entry countdown does not conceal blind/break timing. */
+.tl-ring--late em { display: block; font-size: 10px; }
+.tl-ring--late b { font-size: 21px; }
+.tl-ring--late small { font-size: 10px; }
+.tl-ring--late :is(small, span, em) { margin-top: 1px; line-height: 1.1; }
+@media (max-width: 760px) {
+  .tl-ring--late b { font-size: 18px; }
+  .tl-ring--late em { font-size: 9px; }
+}
 .tl-ring-left { order: 9; margin-top: 2px; }
 
 /* Phone: the game / format line stays on one line. */

@@ -729,8 +729,12 @@ function lobbyFor(userId) {
 const sharedLobbySummary = onceATurn(lobbySummary);
 const sharedLobby = onceATurn(() => JSON.stringify(lobbyFor(null)));
 
-/** Whether this player's table list differs: a private table of their own, or a place in a queue. */
+/** Whether this player's table list differs: private tables, queues and reserved seats. */
 function hasOwnLobby(userId) {
+  if (waitState.offers.some(o => o.userId === userId)) return true;
+  for (const { table } of LIVE_TABLES.values()) {
+    for (const r of table.reservations.values()) if (r.playerId === userId) return true;
+  }
   return waitlist.queuesOf(waitState, userId).length > 0
     || !!db.prepare('SELECT 1 FROM tables WHERE owner_id = ? AND private = 1 AND enabled = 1').get(userId);
 }
@@ -775,7 +779,9 @@ function lobbyTables(userId = null) {
   const rows = db.prepare('SELECT * FROM tables WHERE enabled = 1 AND game != ? AND (COALESCE(private,0) = 0 OR owner_id = ?) ORDER BY sort ASC').all(BATTLE_ROYALE_GAME, userId);
   return rows.map((t) => {
     if (!LIVE_TABLES.has(t.id) && publicCash(t) && !startupMaintenance() && !shuttingDown) getLiveTable(t.id);
-    const { players, bots, seated } = lobbyOccupancy(LIVE_TABLES.get(t.id)?.table, t);
+    const table = LIVE_TABLES.get(t.id)?.table;
+    const { players, bots, seated } = lobbyOccupancy(table, t);
+    const heldSeats = table ? table.seats.filter(s => !s.player && table.isHeldFor(s.index, userId)).length : 0;
     const stats = TABLE_STATS(t.id);
     return {
       id: t.id, name: t.name, game: t.game, category: t.category,
@@ -783,7 +789,8 @@ function lobbyTables(userId = null) {
       seats: t.seats, speed: t.speed, featured: !!t.featured,
       private: !!t.private, owner_id: t.owner_id || null, chip_economy: !!t.chip_economy,
       ...(t.game === 'spingold' && t.chip_economy ? { rakePercent: t.rake_percent ?? 5 } : {}),
-      players, bots, seated,
+      players, bots, seated, heldSeats,
+      groupWait: t.private ? 0 : waitlist.queueSize(waitState, waitlist.groupQueue(waitlist.groupKey(t))),
       // Real queue length and the caller's 1-based position (0 = not queued), from waitlist.js.
       wait: waitlist.queueSize(waitState, waitlist.tableQueue(t.id)),
       myWait: userId ? waitlist.position(waitState, userId, waitlist.tableQueue(t.id)) : 0,
@@ -957,7 +964,10 @@ function announceQueueChanges(before, after) {
   for (const queueKey of waitlist.changedQueues(before, after)) {
     const members = new Set([...(before.queues[queueKey] || []), ...(after.queues[queueKey] || [])]);
     const size = waitlist.queueSize(after, queueKey);
+    const disconnected = queueKey.startsWith('t:') && LIVE_TABLES.get(queueKey.slice(2))?.waitingDisconnects;
     for (const userId of members) {
+      // A later rejoin must not inherit the deadline of an earlier queue entry.
+      if (disconnected && !waitlist.position(after, userId, queueKey)) disconnected.delete(userId);
       notifyUser(userId, {
         type: 'waitlist_update', queueKey, ...queueTarget(queueKey),
         position: waitlist.position(after, userId, queueKey), size,
@@ -976,7 +986,7 @@ function sendToUser(userId, payload) {
 function announceOffer(offer) {
   const table = LIVE_TABLES.get(offer.tableId)?.table;
   const event = {
-    type: 'waitlist_ready', tableId: offer.tableId, tableName: table?.cfg.name || offer.tableId,
+    type: 'waitlist_ready', queueKey: offer.queueKey, tableId: offer.tableId, tableName: table?.cfg.name || offer.tableId,
     seat: offer.seat, deadline: offer.deadline, holdMs: offer.holdMs, position: 1,
   };
   sendToUser(offer.userId, { type: 'event', event });
@@ -2510,6 +2520,15 @@ function leaveAfterHandNow(table, id, opts = {}) {
 function sweepDisconnected(entry) {
   const table = entry.table;
   const now = Date.now();
+  if (entry.waitingDisconnects) {
+    for (const [userId, since] of entry.waitingDisconnects) {
+      if (hasLiveSocket(entry, userId)) entry.waitingDisconnects.delete(userId);
+      else if (now - since >= DISCONNECT_GRACE_MS) {
+        entry.waitingDisconnects.delete(userId);
+        waitlistLeave(table.cfg.id, userId);
+      }
+    }
+  }
   for (const p of table.humans()) {
     if (!p.disconnectedAt) continue;
     if (hasLiveSocket(entry, p.id)) { p.disconnectedAt = 0; p.disconnected = false; continue; }
@@ -8165,8 +8184,10 @@ wss.on('connection', (ws, req) => {
           seat.player.disconnectedAt = Date.now();
         }
       } else if (!hasLiveSocket(entry, ws.userId)) {
-        // Closing one tab is not leaving the queue while another tab of the player still has the table open.
-        waitlistLeave(id, ws.userId);
+        // Reloading a spectator tab drops its socket before the replacement arrives.
+        if (waitlist.position(waitState, ws.userId, waitlist.tableQueue(id))) {
+          (entry.waitingDisconnects ??= new Map()).set(ws.userId, Date.now());
+        }
       }
       broadcastState(table);
     }

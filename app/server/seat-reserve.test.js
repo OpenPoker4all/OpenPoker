@@ -59,3 +59,15 @@ test('table: wait-list offers skip reserved seats until the reservation lapses',
   assert.deepEqual(t.offerableSeats(RESERVE_MS + 1), [0]);
   assert.equal(t.expireReservations(RESERVE_MS + 1), 1);
 });
+
+test('only the reserving player can recover their buy-in deadline, while a wait-list hold blocks other viewers', () => {
+  const t = table();
+  const { until } = t.reserveSeat(1, 'holder');
+  t.setHolds(new Map([[2, 'queued']]));
+  assert.equal(t.snapshotFor('holder').players[1].reservedUntil, until);
+  assert.equal(t.snapshotFor('other').players[1].reservedUntil, undefined);
+  assert.equal(t.snapshotFor('other').players[2].reserved, true);
+  assert.equal(t.snapshotFor().players[2].reserved, true);
+  assert.ok(!t.snapshotFor('queued').players[2].reserved);
+  assert.equal(t.snapshotFor('queued').players[2].reservedUntil, undefined);
+});

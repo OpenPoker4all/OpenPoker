@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { availableSeats } from '../lib/waitlist';
 import { LobbyTable } from '../lib/api';
 import { cashChips } from '../lib/organizer-chips-api';
 import {
@@ -6,7 +7,6 @@ import {
   tableSizeChip, VARIANT_LABEL, variantOf,
 } from '../lib/lobbyFilters';
 import { useApp } from '../lib/store';
-import { useWaitlist } from '../lib/waitlistState';
 import { NavGlyph } from './mobile/PhoneIcons';
 import { GroupCardAction } from './GroupCardAction';
 import { appLocale } from '../lib/appLocale';
@@ -94,7 +94,7 @@ function GroupTables({ group, selectedId, onSelect, onJoin }: TablesProps) {
   return (
     <div className="lob-gtables" role="rowgroup" aria-label={`Tables at ${stakes(group.tables[0], group.sb, group.bb)}`}>
       {rows.map((t) => {
-        const full = t.players >= t.seats;
+        const full = availableSeats(t) === 0;
         return (
           <div key={t.id} role="row" className={'lob-gtable' + (t.id === selectedId ? ' selected' : '')}
             onClick={() => onSelect(t.id)} onDoubleClick={(e) => { if (!onButton(e) && !full) onJoin(t); }}>
@@ -122,7 +122,6 @@ function GroupTables({ group, selectedId, onSelect, onJoin }: TablesProps) {
  * A chevron opens the tables under a stake (desktop). Private tables never fold into a group.
  */
 export function LobbyGroupRows({ tab, tables, allTables, selectedId, onSelect, onJoin, onChanged }: LobbyGroupRowsProps) {
-  const { queues } = useWaitlist();
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string) => setOpenKeys((prev) => {
     const next = new Set(prev);
@@ -134,8 +133,6 @@ export function LobbyGroupRows({ tab, tables, allTables, selectedId, onSelect, o
     const visible = new Set(tables.map(tableGroupKey));
     return groupTables(allTables).filter((g) => visible.has(g.key));
   }, [tables, allTables]);
-  // The group queue is only visible once you are in it; then its size joins the table queues.
-  const groupQueueSize = (key: string) => queues.find((q) => q.kind === 'group' && q.groupKey === key)?.size ?? 0;
   // Promotion pill is ≈108 px native (brief §1.1); Action holds the 120 px Join button.
   const grid = { gridTemplateColumns: `112px repeat(${columns.length - 2}, minmax(0, 1fr)) 150px` };
   return (
@@ -158,7 +155,7 @@ export function LobbyGroupRows({ tab, tables, allTables, selectedId, onSelect, o
           >
             {columns.map((c) => (
               <div key={c} role="cell" className={`lob-c-${c}`} data-label={COLUMN_LABEL[c]}>
-                <Cell column={c} group={g} wait={g.wait + groupQueueSize(g.key)} open={isOpen} onToggle={() => toggle(g.key)} onJoin={onJoin} onChanged={onChanged} />
+                <Cell column={c} group={g} wait={g.wait + (g.groupWait ?? 0)} open={isOpen} onToggle={() => toggle(g.key)} onJoin={onJoin} onChanged={onChanged} />
               </div>
             ))}
           </div>

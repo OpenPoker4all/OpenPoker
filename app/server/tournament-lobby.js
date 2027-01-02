@@ -36,6 +36,25 @@ export function blindStructure(t) {
   return Array.from({ length: MAX_TOURNAMENT_LEVEL }, (_, i) => ({ level: i + 1, ...tournamentLevelBlinds(base, i + 1), minutes }));
 }
 
+// Match the descriptor used by the room, including defaults for older catalog entries.
+function ggSchedule(t) {
+  return { ...breakSchedule(t), start_at: t.start_at, break_sync_min: t.break_sync_min };
+}
+
+function closingLevel(t, start, end, interval) {
+  if (t.payout_curve !== 'gg') return 1 + levelsElapsed(breakSchedule(t), start, end, interval);
+  const schedule = ggSchedule(t);
+  let played = end - start;
+  for (let cursor = start; cursor < end;) {
+    const window = nextBreakWindow(schedule, cursor);
+    if (!window || window.startAt >= end || window.endAt <= cursor) break;
+    played -= Math.min(end, window.endAt) - Math.max(cursor, window.startAt);
+    cursor = window.endAt;
+  }
+  // The deadline is exclusive. A new level starting at the cutoff never accepts an entry.
+  return Math.max(1, Math.ceil(played / interval));
+}
+
 /** When late registration closes, and the blind level running at that moment. */
 export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_players && t.entrants >= t.max_players)) {
   const startAt = Date.parse(t.start_at);
@@ -46,7 +65,7 @@ export function lateRegistration(t, now = Date.now(), full = Boolean(t.max_playe
   return {
     minutes: lateMinutes,
     endsAt,
-    closesAtLevel: endsAt == null ? null : Math.min(t.ruleset === 'play_flip_go' && !t.chip_economy ? flipGoLevels.length : (levels.length || MAX_TOURNAMENT_LEVEL), levelsElapsed(breakSchedule(t), startAt, endsAt, levelMin * MINUTE) + 1),
+    closesAtLevel: endsAt == null ? null : Math.min(t.ruleset === 'play_flip_go' && !t.chip_economy ? flipGoLevels.length : (levels.length || MAX_TOURNAMENT_LEVEL), closingLevel(t, startAt, endsAt, levelMin * MINUTE)),
     full,
     open: t.phase_type !== 'final' && !t.itm_closed && !full && endsAt != null && now < endsAt && ['registering', 'running'].includes(t.status),
   };
@@ -121,7 +140,7 @@ export function tournamentLobby({ t, room, full, registrants = [], now = Date.no
   if (room?.deal || room?.dealLocksPool?.() || room?.goPlaces) lateReg.open = false;
   const start = Date.parse(t.start_at);
   const upcoming = t.payout_curve === 'gg' && start > now;
-  const window = nextBreakWindow(t, upcoming ? start : now);
+  const window = t.payout_curve === 'gg' ? nextBreakWindow(ggSchedule(t), upcoming ? start : now) : null;
   // A tournament starting inside a synchronized break observes only its remaining time.
   const nextBreak = upcoming && window?.active
     ? { ...window, active: false, startAt: start, durationMs: window.endAt - start } : window;

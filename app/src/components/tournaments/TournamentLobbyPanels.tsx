@@ -73,7 +73,7 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
   const t = d.tournament || {};
   const rebuyEnd = Number(t.rebuy_until_level) || 0;
   const breakEvery = Number(t.break_every_min) || 0;
-  const breakLen = Number(t.break_len_min) || 0;
+  const breakLen = Number(t.break_len_min ?? (t.payout_curve === 'gg' ? 5 : 0));
   const sync = synchronizedMinute(t);
   const lateLevel = d.lateReg.minutes === 0 ? null : d.lateReg.closesAtLevel;
   let elapsedMin = 0;

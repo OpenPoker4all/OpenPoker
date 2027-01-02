@@ -34,3 +34,11 @@ export function buyInError(amount: number, limits: BuyInLimits, format: (v: numb
 export function buyInBalance(table: {chip_economy?: boolean | number; organizer_balance?: number}, playBalance: number): number {
   return table.chip_economy ? Number(table.organizer_balance ?? 0) : playBalance;
 }
+
+type Seat = { seat: number; empty?: boolean; reserved?: boolean; mine?: boolean; reservedUntil?: number };
+
+/** Recover the original hold from the authoritative table snapshot, even after a reload. */
+export function activeReservation(players: readonly Seat[], now: number) {
+  const seat = players.find(p => p.empty && p.reserved && p.mine && p.reservedUntil != null && p.reservedUntil > now);
+  return seat?.reservedUntil ? { seat: seat.seat, until: seat.reservedUntil } : null;
+}

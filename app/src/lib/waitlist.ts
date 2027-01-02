@@ -6,12 +6,18 @@ export const WAITLIST_TABLE_CAP = 10;
 /** What the lobby's primary action does for a table. */
 export type WaitlistAction = 'join' | 'joinWait' | 'queued' | 'full';
 
-type WaitlistRow = { players: number; seats: number; wait?: number; myWait?: number };
+type WaitlistRow = { players: number; seats: number; heldSeats?: number; wait?: number; myWait?: number };
 
 /** Queue length as a whole number; 0 when empty or unknown (native shows `0`, never `-`). */
 export function waitCount(table: { wait?: number } | null | undefined): number {
   const n = Number(table?.wait);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** A held empty seat is unavailable to everyone except its owner. */
+export function availableSeats(table: { players: number; seats: number; heldSeats?: number } | null | undefined): number {
+  if (!table) return 0;
+  return Math.max(0, table.seats - table.players - Math.max(0, Math.floor(Number(table.heldSeats) || 0)));
 }
 
 /**
@@ -22,7 +28,7 @@ export function waitCount(table: { wait?: number } | null | undefined): number {
 export function waitlistActionFor(table: WaitlistRow | null | undefined, myWait = table?.myWait ?? 0): WaitlistAction {
   if (!table) return 'join';
   if (myWait > 0) return 'queued';
-  if (table.players < table.seats) return 'join';
+  if (availableSeats(table) > 0) return 'join';
   return waitCount(table) >= WAITLIST_TABLE_CAP ? 'full' : 'joinWait';
 }
 
@@ -127,5 +133,12 @@ export function groupActionFor(
   myGroupPosition = 0,
 ): GroupAction {
   if (myGroupPosition > 0) return 'queued';
-  return groupTables.some((t) => t.players < t.seats) ? 'join' : 'joinWait';
+  return groupTables.some((t) => availableSeats(t) > 0) ? 'join' : 'joinWait';
+}
+
+/** A seat can come from the table queue or a stake group containing that table. */
+export function offerTarget(queueKey: string) {
+  return queueKey.startsWith('g:')
+    ? { queueKey, kind: 'group' as const, groupKey: queueKey.slice(2) }
+    : { queueKey, kind: 'table' as const, tableId: queueKey.slice(2) };
 }

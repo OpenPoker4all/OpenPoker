@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api, LobbyTable } from '../lib/api';
 import { useApp } from '../lib/store';
+import { useWaitlist } from '../lib/waitlistState';
 import { waitCount, waitlistActionFor } from '../lib/waitlist';
 
 type Props = {
@@ -16,14 +17,10 @@ const FULL_REASON = 'Waiting list is currently full.';
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
 
-/** Side-panel stack (Table View): wait-list line, queue position, primary action, Watch. */
-export function WaitlistSideActions({ table, onJoin, onWatch, onChanged }: Props) {
+export function useTableQueue(onJoin: Props['onJoin'], onChanged: Props['onChanged']) {
+  const { refresh } = useWaitlist();
   const { user, navigate, toast } = useApp();
   const [busy, setBusy] = useState(false);
-  const action = waitlistActionFor(table);
-  const count = waitCount(table);
-  const position = table?.myWait ?? 0;
-
   const joinWait = async (t: LobbyTable) => {
     if (!user) { navigate('/login'); return; }
     setBusy(true);
@@ -31,10 +28,12 @@ export function WaitlistSideActions({ table, onJoin, onWatch, onChanged }: Props
       const r = await api.joinTableWaitlist(t.id);
       if (r.status === 'seat') { onJoin(t); return; }
       toast({ kind: 'success', title: 'Joined waiting list', body: `You are #${r.position} for ${t.name}.` });
+      void refresh();
       onChanged();
     } catch (e) {
       const full = (e as { status?: number }).status === 409 && /full/i.test(errorMessage(e));
       toast({ kind: 'error', title: 'You cannot join waiting list', body: full ? FULL_REASON : errorMessage(e) });
+      void refresh();
       onChanged();
     } finally { setBusy(false); }
   };
@@ -44,11 +43,22 @@ export function WaitlistSideActions({ table, onJoin, onWatch, onChanged }: Props
     try {
       await api.leaveTableWaitlist(t.id);
       toast({ kind: 'info', title: 'Left waiting list', body: t.name });
+      void refresh();
       onChanged();
     } catch (e) {
       toast({ kind: 'error', title: 'Could not leave waiting list', body: errorMessage(e) });
     } finally { setBusy(false); }
   };
+
+  return { busy, joinWait, leaveWait };
+}
+
+/** Side-panel stack (Table View): wait-list line, queue position, primary action, Watch. */
+export function WaitlistSideActions({ table, onJoin, onWatch, onChanged }: Props) {
+  const { busy, joinWait, leaveWait } = useTableQueue(onJoin, onChanged);
+  const action = waitlistActionFor(table);
+  const count = waitCount(table);
+  const position = table?.myWait ?? 0;
 
   const primary = () => {
     if (!table) return null;

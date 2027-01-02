@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { availableSeats } from '../../lib/waitlist';
 import type { LobbyTable } from '../../lib/api';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { groupTables, stakeMoney, tableGroupKey, type TableGroup } from '../../lib/lobbyFilters';
@@ -40,15 +41,16 @@ export function MobileStakeRows({ tables, allTables, onJoin, onChanged }: Props)
           const first = g.bestSeat ?? g.tables[0];
           const bots = first.bots || 0;
           const people = first.players - bots;
-          const free = Math.max(0, first.seats - first.players);
+          const free = availableSeats(first);
+          const wait = g.wait + (g.groupWait ?? 0);
           const range = first.chip_economy ? cashChips(first.min_buyin)
             : playUnits(first.min_buyin, appLocale()) + (first.max_buyin === first.min_buyin ? '' : '–' + playUnits(first.max_buyin, appLocale())) + ' Play';
           const open = openKey === g.key;
           return (
             <div key={g.key} role="listitem" className={`ms-item tone-${gameTone(g.game)}` + (open ? ' open' : '')}>
-              <div className="ms-row">
+              <div className={free ? 'ms-row' : 'ms-row ms-wait'}>
                 <button type="button" className="ms-main" aria-expanded={open} onClick={() => setOpenKey(open ? null : g.key)}
-                  aria-label={`${stakesOf(g)}, ${maxLabel(g.seats)}, buy-in ${range}, ${people} players, ${bots} bots, ${free} open seats. Expand ${g.tables.length} tables`}>
+                  aria-label={`${stakesOf(g)}, ${maxLabel(g.seats)}, buy-in ${range}, ${people} players, ${bots} bots, ${free} open seats, ${wait} waiting. Expand ${g.tables.length} tables`}>
                   <BrowserSurface horizontal />
                   <span className="ms-stakes">
                     <b>{stakesOf(g)}</b>
@@ -57,6 +59,7 @@ export function MobileStakeRows({ tables, allTables, onJoin, onChanged }: Props)
                   <span className="ms-meta" aria-hidden="true">
                     <span>{free} open · {maxLabel(g.seats)}</span>
                     <span className="ms-counts">
+                      {wait > 0 && <em>Wait {wait}</em>}
                       {people > 0 && <em className="ms-people"><NavGlyph name="people" size={15} />{people}</em>}
                       {bots > 0 && <em>{bots === 1 ? '1 bot' : `${bots} bots`}</em>}
                     </span>
@@ -65,12 +68,12 @@ export function MobileStakeRows({ tables, allTables, onJoin, onChanged }: Props)
                 </button>
                 <GroupCardAction group={g} onJoin={onJoin} onChanged={onChanged} label="Play" />
               </div>
-              {open && <MobileTableRows tables={[...g.tables].sort((a, b) => b.players - a.players)} onJoin={onJoin} />}
+              {open && <MobileTableRows tables={[...g.tables].sort((a, b) => b.players - a.players)} onJoin={onJoin} onChanged={onChanged} />}
             </div>
           );
         })}
       </div>
-      {privateTables.length > 0 && <MobileTableRows tables={privateTables} onJoin={onJoin} />}
+      {privateTables.length > 0 && <MobileTableRows tables={privateTables} onJoin={onJoin} onChanged={onChanged} />}
     </>
   );
 }
