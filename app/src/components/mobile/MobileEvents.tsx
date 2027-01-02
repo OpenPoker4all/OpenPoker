@@ -1,3 +1,4 @@
+import {BeatBots} from '../tournaments/BeatBots';
 import { fieldLabel } from '../../lib/fieldCount';
 import { BrowserSurface, ProtectedImage } from '../BrowserSurface';
 import {LateRegistrationClock} from '../tournaments/LateRegistrationClock';
@@ -198,6 +199,7 @@ export function MobileEvents({ list, registered, featured, heroArt, filters, onF
       </HeroCarousel>}
 
       <CrownSpotlight />
+      <BeatBots />
 
       <div className="me-tiles">
         {FORMAT_TILES.map((tile) => (

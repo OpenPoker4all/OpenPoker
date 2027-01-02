@@ -1,0 +1,149 @@
+.bb-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  flex: none;
+  padding: 10px 16px;
+  background: #172b30;
+  color: #f7d685;
+  border: 1px solid #40565a;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bb-entry span {
+  color: #d2e8e4;
+  font-weight: 400;
+  font-size: 13px;
+}
+dialog.bb-game {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 20px;
+  width: min(94vw, 730px);
+  max-height: 92dvh;
+  background: #101b22;
+  border: 1px solid #47616b;
+  border-radius: 14px;
+  color: #f5f7f9;
+  font: 15px/1.5 system-ui;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bb-game::backdrop {
+  background: #000b;
+}
+.bb-game header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+}
+.bb-game fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.bb-game h2 {
+  font-size: 21px;
+  margin: 14px 0 8px;
+}
+.bb-game p {
+  color: #c3d2d7;
+  margin: 12px 0;
+}
+.bb-game section,
+.bb-game pre {
+  background: #163334;
+  border-radius: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.bb-game button,
+.bb-game select,
+.bb-game input:not([type='checkbox']) {
+  background: #253946;
+  color: inherit;
+  border: 1px solid #506975;
+  border-radius: 7px;
+  min-height: 42px;
+  padding: 8px 11px;
+  margin: 4px 6px 4px 0;
+  font: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.bb-game button,
+.bb-game select {
+  cursor: pointer;
+}
+.bb-game button.bb-go {
+  background: #efd082;
+  color: #192028;
+  font-weight: bold;
+}
+.bb-game button:disabled {
+  opacity: 0.55;
+}
+.bb-game input[type='number'] {
+  width: 100px;
+}
+.bb-game input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: #e8c479;
+}
+.bb-game label {
+  display: inline-block;
+}
+.bb-game .bb-seats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  font-size: 14px;
+}
+.bb-seats div {
+  padding: 7px;
+  background: #0f2528;
+  border-radius: 6px;
+}
+.bb-game .bb-fold {
+  opacity: 0.65;
+}
+.bb-game .bb-cards b {
+  display: inline-block;
+  background: ivory;
+  color: #202730;
+  border-radius: 5px;
+  font: bold 22px Georgia;
+  padding: 8px 5px;
+  margin: 2px;
+}
+.bb-game b.bb-red,
+.bb-game p[role='alert'] {
+  color: #cc3542;
+}
+.bb-game p[role='alert'] {
+  color: #ffb6ab;
+}
+@media (max-width: 520px) {
+  dialog.bb-game {
+    padding: 12px;
+  }
+  .bb-game .bb-seats {
+    grid-template-columns: repeat(2, 1fr);
+    font-size: 13px;
+  }
+  .bb-game section {
+    padding: 8px;
+  }
+}
