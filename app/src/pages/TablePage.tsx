@@ -255,8 +255,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const [leaving, setLeaving] = useState(false);
   const ready = connected && stateIsCurrent;
   const [confirmLeave, setConfirmLeave] = useState(false);
-  type ExitReceipt = { buyIn: number; returned: number; net: number; wallet: number };
+  type ExitReceipt = { postedBlinds?: number; buyIn: number; returned: number; net: number; wallet: number };
   const [exitSummary, setExitSummary] = useState<ExitReceipt | null>(null);
+  // A leaving socket may receive the receipt without another seat snapshot.
+  useEffect(() => { if (exitSummary) void refreshUser(); }, [exitSummary, refreshUser]);
   const [spinShow, setSpinShow] = useState(false);
   const [spinWin, setSpinWin] = useState<any>(null);
   const [tourneyWin, setTourneyWin] = useState<any>(null);
@@ -2692,7 +2694,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         </div>
       )}
 
-      {confirmLeave && (
+      {confirmLeave && !exitSummary && (
         <div className="modal-backdrop" onClick={() => setConfirmLeave(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head"><h3>Leave the table?</h3></div>
@@ -2721,6 +2723,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
               <div className="between"><span>Buy-in + top-ups</span><b>{playMoney(exitSummary.buyIn)}</b></div>
               <div className="between"><span>Returned to wallet</span><b>{playMoney(exitSummary.returned)}</b></div>
               <div className="between"><span>Session result</span><b>{exitSummary.net > 0 && '+'}{playMoney(exitSummary.net)}</b></div>
+              {exitSummary.postedBlinds != null && <div className="between receipt-blinds">
+                <span>Blinds posted<small>Already included in the result</small></span>
+                <b>{playMoney(exitSummary.postedBlinds)}</b>
+              </div>}
               <div className="between"><span>Wallet balance</span><b>{playMoney(exitSummary.wallet)}</b></div>
             </div>
             {!openedByAnotherWindow() && <div className="receipt-links">

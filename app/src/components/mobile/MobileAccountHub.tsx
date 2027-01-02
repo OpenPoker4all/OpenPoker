@@ -9,7 +9,7 @@ import { ACCOUNT_ROWS, PROMO_ROWS, QUICK_TILES, accountIdentity, type HubTarget 
 import { oceanRank } from '../../lib/oceanRank';
 import { SIGN_UP_ROUTE } from '../../lib/entryRoute';
 import { OceanRankStrip } from '../ocean/OceanRankStrip';
-import { playMoneyUnits } from '../../lib/walletTotals';
+import { playMoney } from '../../lib/tournamentMoney';
 import { HubIcon } from './HubIcons';
 import { ProfileRoleGuide } from '../ProfileRoleGuide';
 import { appLocale } from '../../lib/appLocale';
@@ -74,7 +74,7 @@ export function MobileAccountHub({ onOpen }: { onOpen: (tab: string) => void }) 
           <button type="button" onClick={() => onOpen('wallet')}>Details ›</button>
         </div>
         <div className="ma-balance">
-          <b>{playMoneyUnits(user.balance).toLocaleString(appLocale())}</b>
+          <b>{playMoney(user.balance)}</b>
           <small>Play Money · free chips, no cash value</small>
         </div>
         <div className="ma-wallet-row">

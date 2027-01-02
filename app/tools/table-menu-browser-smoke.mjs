@@ -82,6 +82,14 @@ try {
   // Check the private receipt against the server before dismissing it.
   const money=async()=>{const r=await fetch(sandbox.api+'/api/me',{headers:{authorization:`Bearer ${account.token}`}});const d=await r.json();return Number((d.user??d).balance);};
   const seatedBalance=await money();
+  await page.evaluate(() => {
+    window.menuSocket.addEventListener('message', ({ data }) => {
+      const msg = JSON.parse(data);
+      if (msg.type === 'event' && msg.event?.type === 'left_after_hand') {
+        window.receiptBlinds = msg.event.exitSummary?.postedBlinds;
+      }
+    });
+  });
   await menu('Leave table after this hand');
   await page.evaluate(()=>{window.menuFold=setInterval(()=>{const s=window.menuState,p=s?.players.find(p=>p.isMe);if(p&&s.actor===p.id)window.menuSocket.send(JSON.stringify({type:'action',tableId:s.id,action:'fold',amount:0,handNo:s.handNo,turnNo:s.turnNo}));},200);});
   await page.waitForSelector('.session-receipt', { visible: true, timeout: 60000 });
@@ -89,7 +97,9 @@ try {
     nodes.map(n => Math.round(Number(n.textContent.replace(/,/g, '')) * 100)));
   const stack=await page.evaluate(()=>window.menuStack);
   assert.ok(stack>0);
-  assert.deepEqual(amounts, [100, stack, stack - 100, seatedBalance + stack]);
+  const posted = await page.evaluate(() => window.receiptBlinds);
+  assert.ok(Number.isSafeInteger(posted) && posted >= 0);
+  assert.deepEqual(amounts, [100, stack, stack - 100, posted, seatedBalance + stack]);
   await page.click('.session-receipt .modal-foot button');
   await page.waitForFunction(()=>location.hash==='#/?play=1');
   await page.waitForSelector('.mg', { visible: true });

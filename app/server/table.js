@@ -304,6 +304,7 @@ export class PokerTable {
       insurance: player.insurance === true,
       insurancePremium: player.insurance === true ? player.insurancePremium : 0,
       sessionId,
+      postedBlinds: 0,
       // Joining a running cash table owes a big blind (posted on the next deal, or waited for with
       // Wait for BB): no free hand. Automatic moves (Rush, balancing) and the first hand owe nothing.
       missedBlinds: this.handNo > 0 && this.owesSitInBlind() && !player.rushTransfer && !player.isBot,
@@ -359,7 +360,7 @@ export class PokerTable {
         id: p.id, nick: p.nick, bet: p.bet, totalBet: p.totalBet, isBot: !!p.isBot, sessionId: p.sessionId,
         // The part of the bet still to be answered: a retired bet stands only up to the new price.
         standing: Math.min(p.bet, this.currentBet),
-        ...(isForfeit ? { history: { seat: seat.index, stack: p.stack, cards: p.cards } } : {}),
+        history: { seat: seat.index, stack: p.stack, cards: [...p.cards] },
       });
     }
     seat.player = null;
@@ -1011,6 +1012,7 @@ export class PokerTable {
     const p = seat.player;
     const amt = Math.min(amount, p.stack);
     this.commit(p, amt);
+    p.postedBlinds = (p.postedBlinds ?? 0) + amt;
     p.lastAction = { action: label, amount: amt };
     if (p.stack === 0) p.allIn = true;
     return Math.max(0, amount - amt);
@@ -2100,7 +2102,9 @@ export class PokerTable {
 
   /** The hand-history record of the hand that just ended, as the seats hold it now. */
   handRecord(summary) {
-    const players = this.seats.filter((s) => s.player).map((s) => ({
+    // A replacement may sit before settlement. Only the original player owns that hand.
+    const players = this.seats.filter(s => s.player && !this.ghosts.some(g =>
+      g.history && (g.id === s.player.id || g.history.seat === s.index))).map((s) => ({
       id: s.player.id, nick: s.player.nick, stack: s.player.stack,
       cards: s.player.cards.map(cardStr), folded: s.player.folded, inHand: s.player.inHand,
       win: s.player.winAmount, totalBet: this.investedBy(s.player),
@@ -2108,7 +2112,6 @@ export class PokerTable {
       shownIndices: s.player.reveal ? s.player.cards.map((_, i) => i) : [...(s.player.shown || [])],
       seat: s.index, isBot: s.player.isBot, showed: !!s.player.reveal || (s.player.shown || []).length > 0,
     }));
-    // Rush fast folders left mid-hand for a new table; the hand they folded is still theirs.
     for (const g of this.ghosts) {
       if (!g.history) continue;
       players.push({

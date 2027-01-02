@@ -95,3 +95,34 @@ test('a disconnected all-in player with no saved choice means the board runs onc
   assert.equal(t.runRound, null, 'nobody asks the present player alone');
   assert.equal(t.street, 'ended');
 });
+
+test('leaving after posting preserves the original hand even when the chair is reused', async () => {
+  const { handForViewer } = await import('./hand-history.js');
+  for (const [game, bb, stack] of [['holdem', 100, 2000], ['holdem', 2000, 50000], ['omaha', 1000, 20000], ['omaha6', 1000, 20000]]) {
+    const t = new PokerTable({ id: 'exit', name: 'Exit', game, seats: 4, sb: bb/2, bb, min_buyin: bb, max_buyin: stack, rakePercent: 0 });
+    t.nextHandAt = Date.now() + 1e8;
+    const saved = [];
+    t.hooks.onHandSave = h => saved.push(h);
+    for (let id = 1; id <= 4; id++) assert.ok(t.sit({ id, nick: 'p'+id }, id-1, stack).ok);
+    t.button = 3; t.nextHandAt = 0; t.startHand();
+    const count = t.seatOf(3).player.cards.length;
+    assert.ok(count >= 2);
+    assert.equal(t.stand(3).stack, stack - bb);
+    assert.ok(t.sit({ id: 5, nick: 'new' }, 2, stack).ok);
+    t.act(4, 'fold'); t.act(1, 'fold');
+    assert.equal(saved.length, 1);
+    const hand = saved[0];
+    const row = { players: JSON.stringify(hand.players), result: JSON.stringify(hand.result) };
+    const me = handForViewer(row, 3);
+    assert.ok(me, 'the departed big blind can open the hand');
+    assert.equal(me.players.filter(p => p.seat === 2).length, 1);
+    const departed = me.players.find(p => p.id === 3);
+    assert.equal(departed.folded, true);
+    assert.equal(departed.cards.length, count);
+    assert.equal(departed.totalBet, bb);
+    assert.equal(departed.stack, stack - bb);
+    assert.equal(handForViewer(row, 5), null);
+    assert.deepEqual(handForViewer(row, 2).players.find(p => p.id === 3).cards, []);
+    assert.equal(me.players.reduce((sum,p) => sum+p.stack, 0), stack*4);
+  }
+});

@@ -106,6 +106,7 @@
 .session-receipt .modal-head h3 { color: #ffda84; font-size: 19px; }
 .session-receipt .modal-body .between { gap: 12px; padding: 9px 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .session-receipt .modal-body .between:nth-child(3) { border-block: 1px solid #544229; margin: 6px 0; color: #ffdb8d; font-weight: 700; font-size: 18px; }
+.session-receipt .receipt-blinds small { display: block; margin-top: 3px; color: #d6c9b3; font-size: 12px; }
 .session-receipt .modal-foot button { width: 100%; min-height: 46px; }
 
 .entry-seat summary { color: #ebcc91; padding-block: 12px; cursor: pointer; font-weight: 600; }
