@@ -240,8 +240,16 @@ export function bigBlinds(stack: number, d: TournamentDetail | null): string {
   return bb ? `${(stack / bb).toFixed(1)}` : '—';
 }
 
+export function flightQualification(t: any): string {
+  const carry = t.day1_carry_mode === 'combine'
+    ? 'Your qualifying stacks are combined.'
+    : 'Your largest qualifying stack carries over.';
+  return `The top ${t.day1_advance_pct || 15}% advance to the final. ${carry} All prizes are paid in the final.`;
+}
+
 export function statusLabel(t: any, d: TournamentDetail | null, now = Date.now()): string {
   if (t.status === 'completed') return 'Finished';
-  if (t.status === 'running') return d?.lateReg.open ? 'Late Reg.' : 'Running';
+  if (t.status === 'running') return t.phase_type !== 'final' && d?.lateReg.open ? 'Late Reg.' : 'Running';
+  if (t.phase_type === 'final' && Date.parse(t.start_at) > now) return 'Scheduled';
   return Date.parse(t.start_at) > now ? 'Registering' : 'Starting';
 }

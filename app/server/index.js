@@ -2710,7 +2710,7 @@ function finalLobbyRow(t, qualifiers) {
   if (t.status !== 'registering') return t;
   const field = qualifiers ?? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode);
   const funded = phaseFundingTotal(db, t.phase_group);
-  return { ...t, entrants: field.length, prizePool: Math.max(t.gtd || 0, funded) };
+  return { ...t, entrants: field.length, prizePool: Math.max(t.gtd || 0, funded), overlay: Math.max(0, t.gtd - funded) };
 }
 
 function tournamentPrizePool(t) {
@@ -4827,11 +4827,18 @@ const server = http.createServer(async (req, res) => {
       const lookup = ticketLookup(db, u?.id);
       const tournaments = visible.map(event => {
         const t = withBotCount(finalLobbyRow(event), bots);
-        // Final Day already has a funded pool. Its qualifier count is not a new set of buy-ins.
-        const prizePool = t.prizePool ?? tournamentPrizePool(event);
-        if (isFlipGo(t)) return { ...t, prizePool, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
-        if (isShortDeckBounty(t)) return { ...t, prizePool };
-        return { ...t, prizePool, entryTicket: entryTicket(t, lookup) };
+        const active = t.status === 'registering' || t.status === 'running';
+        // Quote the same contributions as settlement, before the guarantee tops them up.
+        // Final Day seats are carried stacks. The only funding comes from the flights.
+        const row = { ...t, prizePool: t.prizePool ?? tournamentPrizePool(event) };
+        if (active && t.gtd > 0 && !t.chip_economy && t.phase_type !== 'day1' && row.overlay == null) {
+          const funded = t.phase_type === 'final' ? t.extra_prize_pool : tournamentPrizePool({ ...event, gtd: 0 });
+          row.overlay = Math.max(0, t.gtd - (funded || 0));
+        }
+        if (isFlipGo(t)) return { ...row, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
+        if (active && t.phase_type !== 'final') row.registrationFull = tournamentIsFull(t, TOURNAMENT_ROOMS.get(t.id));
+        if (!isShortDeckBounty(t)) row.entryTicket = entryTicket(t, lookup);
+        return row;
       });
       return await jsonLarge(res, 200, { tournaments, registered: regs });
     }
@@ -5038,6 +5045,8 @@ const server = http.createServer(async (req, res) => {
       const settledFrom=pkoFinished ?? (isFlipGo(t) && t.status==='completed' && !t.chip_economy ? flipFinishedLobby(db,id,uid=>rotation.isBot(uid)) : kept?.deal ? kept.players : null);
       const settledAwards=settledFrom ? settledFrom.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout})) : null;
       if(settledAwards?.length) payouts=settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
+      // A qualifying flight pays no places, including before its room opens.
+      if (t.phase_type === 'day1') payouts = [];
       // Funded rotation bots stay labelled as bots in finished standings (public flip-public-rotation).
       const lobbyPlayers = (finished ? finished.map(p=>({...p,isBot:!!p.isBot||rotation.isBot(p.id),country:countryOf.get(p.id)?.country || '',
         ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,isBot:!!p.isBot||(!!p.finished&&rotation.isBot(p.id)),entryCount:counts.get(p.id)||1,
@@ -5063,7 +5072,7 @@ const server = http.createServer(async (req, res) => {
         prizePool: listed.prizePool ?? tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
-        bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
+        bubble: !payouts.length || settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
         finalBlinds: savedGoMeta?.blinds ?? kept?.blinds ?? null,
         ...(champion ? {champion:{id:champion.id,nick:champion.nick}} : {}),
         ...(previous ? {lastResult:{...previous,players:previous.players.map(p=>({...p,isBot:p.isBot||rotation.isBot(p.id)}))}} : {}),
