@@ -1648,7 +1648,10 @@ export class TournamentRoom {
     // A busted seat still awaiting its post-hand tick is an unranked knockout from before the
     // money. Counting only live stacks opened the envelopes for it and ran them out early.
     const unranked = this.playersRemaining();
-    if (this.tournament.mysteryFunded && !this.tournament.mysteryItmUnlocked && !this.isLateRegOpen(now) && alive.length > 0 && unranked <= paidPlaces) {
+    // A bounty-only event still opens its funded envelopes at the scheduled cutoff.
+    // Do not turn that cutoff into zero-value places on the cash ladder.
+    const mysteryPlaces = paidPlaces || (this.tournament.mysteryFunded ? ggPaidPlaces(this.tournament.entrants) : 0);
+    if (this.tournament.mysteryFunded && !this.tournament.mysteryItmUnlocked && !this.isLateRegOpen(now) && alive.length > 0 && unranked <= mysteryPlaces) {
       if (!this.tournament.mysteryPool) {
         const bountyPool = Number(this.tournament.mysteryBountyPool)
           || Math.max(0, (Number(this.tournament.entrants) || alive.length) * (Number(this.tournament.bounty) || 0));
