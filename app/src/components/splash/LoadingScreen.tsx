@@ -29,11 +29,13 @@ export function pickCard(card: string, cardWide: string, aspect: number): { read
   if (cardWide && aspect >= FILL_WIDE_MIN) return { src: cardWide, fill: true };
   return { src: cardWide && aspect >= 1 ? cardWide : card, fill: false };
 }
-const sessionStore = () => { try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; } };
+function browserStore(name: 'localStorage' | 'sessionStorage') {
+  try { return typeof window === 'undefined' ? null : window[name]; } catch { return null; }
+}
 const screenAspect = () => typeof window === 'undefined' ? 0.46 : innerWidth / Math.max(1, innerHeight);
 
 /** Startup: the OpenPlayers logo on black, then Dan's OpenPoker card, then a plain fade into the app. */
-export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWide = '', cardMs = INTRO_READ_MS, children }: { readonly ready: boolean; readonly bypass?: boolean; readonly card?: string; readonly cardWide?: string; readonly cardMs?: number; readonly children: React.ReactNode }) {
+export function LoadingScreen({ ready, entered = false, bypass = false, card = CARD_IMAGE, cardWide = '', cardMs = INTRO_READ_MS, children }: { readonly ready: boolean; readonly entered?: boolean; readonly bypass?: boolean; readonly card?: string; readonly cardWide?: string; readonly cardMs?: number; readonly children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>('logo');
   /** The admin's card can arrive while the logo plays; the card shown is fixed once it appears. */
   const latest = useRef({ card: pickCard(card, cardWide, 0), cardMs });
@@ -42,8 +44,8 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
   const [read, setRead] = useState(false);
   const [cardFailed, setCardFailed] = useState(false);
   const [done, setDone] = useState(bypass);
-  /** A reload in the same session skips Dan's card and goes straight to the app once it is ready. */
-  const [cardSeen] = useState(() => introSeen(sessionStore()));
+  /** Read once at startup so remembering this visit never cuts its own intro short. */
+  const [cardSeen] = useState(() => introSeen(browserStore('localStorage')) || introSeen(browserStore('sessionStorage')));
   /** Whether the player tapped the card away; an automatic exit guards against a late tap. */
   const tapped = useRef(false);
   /** Where "Tap to continue" sat when the card left on its own. */
@@ -62,10 +64,16 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
   }, [bypass, cardSeen]);
 
   useEffect(() => {
-    if (cardSeen && ready && phase === 'logo') setPhase('leaving');
-  }, [cardSeen, ready, phase]);
+    if (cardSeen && ready) setDone(true);
+  }, [cardSeen, ready]);
 
-  useEffect(() => { if (phase === 'card') markIntroSeen(sessionStore()); }, [phase]);
+  // A new guest can enter straight from the sign-in screen without a poster.
+  // Remember successful entry too. Keep the tab fallback for restricted browsers.
+  useEffect(() => {
+    if (!ready || !entered) return;
+    markIntroSeen(browserStore('localStorage'));
+    markIntroSeen(browserStore('sessionStorage'));
+  }, [ready, entered]);
 
   useEffect(() => {
     if (phase !== 'card') return;
@@ -105,7 +113,7 @@ export function LoadingScreen({ ready, bypass = false, card = CARD_IMAGE, cardWi
       {phase !== 'logo' && (cardFailed
         ? <p className="ls-fallback">OpenPoker<br />Built by DansiDanutz</p>
         : <img className={`ls-card${shown.card.fill ? '' : ' ls-card--whole'}`} src={shown.card.src} alt="Hi, I'm Dan. Let me introduce you to OpenPoker, the project behind OpenPlayers. Built by DansiDanutz." onError={() => setCardFailed(true)} />)}
-      {read && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
+      {(read || cardSeen) && !ready && <div className="ls-progress"><progress aria-label="Connecting to OpenPlayers" /><span>Connecting to OpenPlayers…</span></div>}
       {ready && phase !== 'leaving' && <button type="button" className="ls-skip" ref={keepSkipRect} onClick={skip}>Skip intro</button>}
     </div>}
   </>;
