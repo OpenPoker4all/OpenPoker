@@ -274,7 +274,7 @@ for (const [name, wrongCents, wrongUser, cents = 1000] of [['amount', 2000, 2], 
 }
 test('two old records of one payment that differ in amount or account can each be recorded again with its hash', () => {
   const [ten, twenty, maker, both] = [[1000, 2], [2000, 2], [1000, 3], [2000, 3]];
-  const names = [[PAYMENT, `corrected ${PAYMENT}`], [`nervixpay:${PAYMENT}`, PAYMENT], ['Receipt 42', 'receipt 42']];
+  const names = [[PAYMENT, `corrected ${PAYMENT}`], [`nervixpay:${PAYMENT}`, PAYMENT], ['Receipt 42', 'receipt 42'], [PAYMENT, 'receipt 42'], ['receipt 42', PAYMENT]];
   for (const pair of [[ten, twenty], [twenty, ten], [ten, maker], [maker, ten], [twenty, maker], [both, ten]]) for (const [one, two] of names) for (const secondFirst of [false, true]) {
     const f = open(), rows = [[one, ...pair[0]], [two, ...pair[1]]];
     for (const row of rows) oldRow(f.db, ...row);

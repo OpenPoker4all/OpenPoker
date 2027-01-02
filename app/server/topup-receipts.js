@@ -77,11 +77,10 @@ export function claimTopup(db, { account, userId, amountCents, ledgerReference, 
   let matches = matching(db, keys);
   if (matches.length) {
     // An old receipt recorded again. The payment may also stand under another account or amount, written down wrongly
-    // before it was corrected; a record whose reference names the same payment is no conflict.
+    // before it was corrected. That is no conflict: recording an old receipt again never adds credits.
     const own = signed ? null : db.prepare('SELECT * FROM topup_receipts WHERE ledger_reference=?').get(ledgerReference);
     if (own && sameCredit(own, { account, amountCents })) {
-      const samePayment = row => referenceKeys(receiptOf(row)).some(key => typed.includes(key));
-      matches = [own, ...matches.filter(row => row.id !== own.id && (sameCredit(row, { account, amountCents }) || !samePayment(row)))];
+      matches = [own, ...matches.filter(row => row.id !== own.id && sameCredit(row, { account, amountCents }))];
     }
     const [old, ...others] = matches;
     const hashes = new Set([hash, ...matches.map(row => row.transaction_hash)].filter(Boolean));

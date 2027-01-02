@@ -82,7 +82,10 @@ test('an organizer Knockout event pays fixed bounties and returns every chip', {
     assert.ok(bounties.every((amount) => amount <= BOUNTY), 'a bounty never grows past its fixed size');
     const paid = query(srv, "SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE tournament_id=? AND kind IN ('tourney_win','tourney_payout')", id)[0].n;
     assert.equal(paid, FIELD * (BUYIN - BOUNTY), 'the prize pool (buy-ins less bounties and fees) is paid');
-    const win = finishes.find((m) => typeof m.id === 'number');
+    // The database can say completed a moment before the message reaches the browser side.
+    const champion = () => finishes.find((m) => typeof m.id === 'number');
+    for (let i = 0; i < 50 && !champion(); i++) await wait(100);
+    const win = champion();
     assert.ok(win, 'the champion receives a finish message');
     const championBounties = query(srv, "SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE tournament_id=? AND user_id=? AND kind='bounty'", id, win.id)[0].n;
     assert.ok(championBounties > 0, 'the champion knocked out the last opponent');
