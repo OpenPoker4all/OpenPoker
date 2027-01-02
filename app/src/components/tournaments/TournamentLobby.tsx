@@ -14,6 +14,7 @@ import { cashChips } from '../../lib/organizer-chips-api';
 import { formatRemaining, lateRegRings } from '../../lib/lateRegRings';
 import { useParticleReveal } from '../../lib/useParticleReveal';
 import { revealOriginRect } from '../../lib/revealOrigin';
+import { registrationFull, registrationOpen } from '../../lib/tournamentFilters';
 import { tableOpensFor } from '../../lib/tournamentSeat';
 import {
   InfoPanel, InfoTip, PlayersPanel, PrizePanel, PropBetPanel, RulesPanel, SatellitesPanel, StructurePanel, TablesPanel,
@@ -166,18 +167,29 @@ function flipRegisterLabel(meId: number | undefined, bookable: FlipBooking, regi
 // setTimeout overflows past ~24.8 days; a longer wait simply re-arms on the next render.
 const MAX_TIMER_MS = 2_000_000_000;
 
-function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch, onFlights }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch' | 'onFlights'> & { t: any; d: TournamentDetail | null }) {
+export function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, onPlay, onWatch, onFlights }: Pick<Props, 'meId' | 'registered' | 'busy' | 'onRegister' | 'onUnregister' | 'onPlay' | 'onWatch' | 'onFlights'> & { t: any; d: TournamentDetail | null }) {
   const flipEvent = t.ruleset === 'play_flip_go' && !t.chip_economy;
   const flipLive = flipEvent && ['registering', 'running'].includes(t.status);
   const bookable = useFlipBookable(t, meId, registered, busy, flipLive);
-  // Re-render at the scheduled start so the table button appears without waiting for a list poll.
-  const [, setStartTick] = useState(0);
+  // Wake at the cancellation deadline and table opening, even between list polls.
+  const [tick, setTick] = useState(0);
+  const start = Date.parse(t.start_at);
+  const cutoff = Number(t.unreg_cutoff_min) > 0 ? start - t.unreg_cutoff_min * 60_000 : NaN;
+  const now = Date.now();
+  const locked = now > cutoff;
+  const nextChange = cutoff >= now ? cutoff + 1 : start;
   useEffect(() => {
-    const wait = Date.parse(t.start_at) - Date.now();
-    if (!registered || t.status !== 'registering' || !(wait > 0)) return;
-    const timer = window.setTimeout(() => setStartTick((n) => n + 1), Math.min(wait + 250, MAX_TIMER_MS));
+    if (!registered || t.status !== 'registering' || !(nextChange > now)) return;
+    const wait = Math.max(0, nextChange - Date.now());
+    const timer = window.setTimeout(() => setTick(n => n + 1), Math.min(wait, MAX_TIMER_MS));
     return () => window.clearTimeout(timer);
-  }, [registered, t.status, t.start_at]);
+  }, [registered, t.status, nextChange, tick]);
+  const cancel = registered && t.status === 'registering' && t.phase_type !== 'final' && <>
+    <button type="button" className="tl-btn ghost" disabled={busy || locked} onClick={onUnregister}>
+      {flipLive ? 'Cancel registration' : 'Unregister'}
+    </button>
+    {locked && <small role="status">Cancellation closed {t.unreg_cutoff_min} min before the start.</small>}
+  </>;
   const openFlights = onFlights ?? onRegister;
   if (t.status === 'completed') return flipEvent
     ? <button type="button" className="tl-btn ghost flight-results" disabled={busy} onClick={openFlights}>Flights &amp; Go standings</button>
@@ -190,13 +202,13 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
         : <button className="tl-btn reg" disabled={busy || (!!meId && bookable !== true)} onClick={onRegister}>{flipRegisterLabel(meId, bookable, registered)}</button>}
       {t.status==='running' && <button className="tl-btn ghost" disabled={busy} onClick={()=>onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       {registered && t.status === 'running' && <button className="tl-btn go" disabled={busy} onClick={onPlay}>Play</button>}
-      {registered && t.status === 'registering' && <button className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Cancel registration</button>}
+      {cancel}
     </div>;
   }
   if (registered) {
     return (
       <div className="tl-actions">
-        {t.status === 'registering' && t.phase_type !== 'final' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={onUnregister}>Unregister</button>}
+        {cancel}
         {tableOpensFor(t) && <button type="button" className="tl-btn go" disabled={busy} onClick={onPlay}>{t.status === 'running' ? 'Go to Table' : 'Open Table'}</button>}
       </div>
     );
@@ -212,14 +224,14 @@ function ActionButton({ t, d, meId, registered, busy, onRegister, onUnregister, 
   const exhausted = t.reentry?.remaining === 0;
   const entryLabel = t.reentry || t.myEntries ? 'Re-enter' : 'Register';
   const remaining = t.reentry?.remaining;
-  const open = d ? d.lateReg.open : t.status === 'registering';
+  const open = d ? d.lateReg.open : registrationOpen(t, now);
   // The server counts players, not entries: re-entries use no extra seat.
-  const full = d ? d.lateReg.full : Number(t.activeEntries ?? t.entrants) >= Number(t.max_players);
+  const full = d ? d.lateReg.full : registrationFull(t);
   return (
     <div className="tl-actions">
       {t.status === 'running' && <button type="button" className="tl-btn ghost" disabled={busy} onClick={() => onWatch()}>{meId ? 'Watch' : 'Sign in to watch'}</button>}
       <button type="button" className="tl-btn reg" disabled={busy || !open || full || exhausted} onClick={onRegister}>
-        {exhausted ? (t.reentry_max ? 'No re-entries left' : 'Eliminated') : !open ? 'Reg. Closed' : full ? 'Full' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${entryLabel} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
+        {exhausted ? (t.reentry_max ? 'No re-entries left' : 'Eliminated') : full ? 'Full' : !open ? 'Reg. Closed' : t.entryTicket ? `Use ${t.entryTicket.kind} ticket` : `${entryLabel} · ${t.buyin + t.fee ? (t.chip_economy ? cashChips(t.buyin + t.fee) : eventPlayMoney(t, t.buyin + t.fee)) : 'Free'}`}
         {!exhausted && open && !full && remaining > 0 && ` · ${remaining} left`}
       </button>
     </div>
@@ -328,6 +340,7 @@ export function TournamentLobby(props: Props) {
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
   const goPending=live.flipEntries && live.flipEntries.goQualifiers==null;
   const finalDay = live.phase_type === 'final';
+  const flight = live.phase_type === 'day1' && live.status !== 'cancelled';
   const field=live.flipEntries?.goQualifiers ?? live.flipEntries?.players ?? live.entrants;
   const left_ = live.status === 'running' && d?.playersLeft ? `${d.playersLeft.toLocaleString(appLocale())} / ${Number(field).toLocaleString(appLocale())}` : fieldLabel({ entrants: field, bots: live.bots });
   const cancelled = live.status === 'cancelled';
@@ -350,12 +363,13 @@ export function TournamentLobby(props: Props) {
             <ActionButton {...props} onRegister={() => props.onRegister(live)} t={live} d={d} />
           </div>
           <div className="tl-pool">
-            {live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
+            {flight ? <><small>Advance to final</small><b>Top {live.day1_advance_pct || 15}%</b></>
+              : live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
               : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
             {bounties > 0 && <small>+ {financial(bounties)} in bounties</small>}
             <dl>
               <div><dt>{finalDay ? 'Entry' : 'Buy-in'}</dt><dd>{finalDay ? 'By qualification' : live.buyin + live.fee ? financial(live.buyin + live.fee) : 'Freeroll'}</dd></div>
-              {!chipEvent && <div><dt>Guaranteed</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}
+              {!chipEvent && <div><dt>{flight ? 'Final guarantee' : 'Guaranteed'}</dt><dd>{guarantee ? financial(guarantee) : '—'}</dd></div>}
             </dl>
           </div>
           <ClockRing t={live} d={d} />
