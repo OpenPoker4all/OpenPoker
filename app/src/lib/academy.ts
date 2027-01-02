@@ -1,0 +1,26 @@
+export type AcademyState = {
+  ready?: boolean;
+  requested?: boolean;
+  mailAvailable?: boolean;
+  emailReport?: boolean;
+  id?: string;
+  turn?: number;
+  number?: number;
+  price?: number;
+  can?: boolean;
+  minimum?: number;
+  max?: number;
+  seats?: { name: string; position: string; stack: number; folded: boolean; bet: number }[];
+  board?: number[];
+  hole?: number[];
+  bb?: number;
+  pot?: number;
+  rank?: number;
+  position?: string;
+  actions?: { name: string; label: string; street: number }[];
+  done?: boolean;
+  delivery?: 'queued' | 'sent' | 'failed';
+  full?: string;
+  standings?: { place: number; name: string }[];
+  hands?: { number: number; summary: string; decisions: { name: string; text: string }[] }[];
+};

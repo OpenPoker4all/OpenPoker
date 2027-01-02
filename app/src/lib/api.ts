@@ -317,6 +317,7 @@ export type AdminSnapshotCreated = { snapshot: AdminSnapshot & { integrity: 'ok'
 export type AccountEmail = { enabled: boolean; available: boolean; email: string; confirmed: boolean };
 
 export const api = {
+  beatBots: (body: object) => request<import("./academy").AcademyState>("/api/beat-bots", { method:"POST", body:JSON.stringify(body) }),
   hostTable: (data: { name: string; game: string; seats: number; sb: number; bb: number; min_buyin: number; max_buyin: number; bombPot?: boolean; start_at?: string; idempotencyKey?: string; freeWeekOnly?: boolean; economy?: 'play_money' | 'organizer' }) =>
     request<{ id: string }>('/api/tables/host', { method: 'POST', body: JSON.stringify(data) }),
   hostTables: () => request<{ tables: Array<any & { play_money?: number; fundedSeats?: Array<{ userId: number; nick: string; stack: number; isBot: boolean; inHand: boolean }> }> }>('/api/tables/host'),

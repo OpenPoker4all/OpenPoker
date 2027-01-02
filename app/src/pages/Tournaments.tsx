@@ -1,3 +1,4 @@
+import {BeatBots} from '../components/tournaments/BeatBots';
 import {FlipSpectator} from '../components/tournaments/FlipSpectator';
 import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
@@ -310,6 +311,7 @@ export function Tournaments() {
     ) : (
     <PageShell activeTop="tournaments">
       <CrownSpotlight banner />
+      <BeatBots />
       <TournamentReferenceList
         list={list}
         registered={registered}

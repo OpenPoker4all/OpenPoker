@@ -34,6 +34,7 @@ import { randomUUID, randomInt, randomBytes, createHash } from 'node:crypto';
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
 import { dropSlowReaders, MAX_UNSENT_BYTES, startHeartbeat } from './websocket-heartbeat.js';
+import { createAcademy } from './academy/service.js';
 import { guestLogin } from './guest-login.js';
 import {
   db, DATA_DIR, RESTORE_RESULT, checkPassword, addTransaction, addTransactionEx, buyInsuredSpinSeat, spinEntryAmount, settleWager, settleRouletteSpin, buyOceanItem, usesFormatPlayWallet, settleGoDeal, payBattleEnvelope, buyTrophy, forgeTrophy, trophyCase, buyTournamentReload, reloadsUsed, registerTournamentEntry, refundTournamentEntry, refundTournamentEntries, refundUnderfilledTournament, forfeitTournamentEntry, recordTournamentPrize, awardRunStamp, satelliteRunKey, awardSatelliteTicket, retrySatelliteSeats, createAccountWithSession, newSession, userByToken, sessionHash,
@@ -593,6 +594,9 @@ function clearAuthSessionCookies(req, res) {
 }
 
 const PRESENCE = createPresence();
+const academy = createAcademy(db);
+setInterval(() => academy.flush().catch(() => console.warn('Academy delivery worker failed')), 5000).unref();
+setInterval(() => academy.clean(), 3600000).unref();
 
 function requireUser(req, res, { allowCookie = true } = {}) {
   const u = userByToken(tokenFrom(req, { allowCookie }));
@@ -4585,6 +4589,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { editions, viewerId: viewer?.id ?? null });
     }
 
+    if (p === '/api/beat-bots' && req.method === 'POST') {
+      const u = requireUser(req, res); if (!u) return;
+      if (!req.headers['content-type']?.startsWith('application/json')) return json(res,415,{error:'JSON required'});
+      const result = await academy.handle(u.id, abuseClientKey(req), await readBody(req,2048));
+      return json(res,result.error ? 400 : 200,result);
+    }
+
     // ---------- me ----------
     if (p === '/api/me/crown' && req.method === 'GET') {
       const u = requireUser(req, res); if (!u) return;
@@ -7116,6 +7127,7 @@ const server = http.createServer(async (req, res) => {
         }
         revokeSessions('user_id = ?', id);
         db.prepare('DELETE FROM tourney_regs WHERE user_id=? AND tournament_id IN (SELECT id FROM tournaments WHERE chip_economy=0)').run(id);
+        academy.forget(id);
         db.prepare('DELETE FROM friends WHERE user_id = ? OR friend_id = ?').run(id, id);
         db.prepare(`UPDATE users SET banned = 1, staff_role = NULL, deleted_at = datetime('now'),
           login = ?, nick = ?, email = '' WHERE id = ?`).run(`deleted:${id}:${target.login}`, `Deleted ${id}`, id);
