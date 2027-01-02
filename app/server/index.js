@@ -3753,6 +3753,15 @@ function tournamentIsFull(t, room) {
   return Math.max(room.playersRemaining(), realRegistrants(t.id)) >= seats;
 }
 
+// The registration route can make space by withdrawing sponsored entries before play.
+// Quote that capacity without changing any registrations on a list or lobby read.
+function fullForNewEntry(t, room) {
+  if (!tournamentIsFull(t, room)) return false;
+  if (!rotationEnabled || t.status !== 'registering' || !houseBotTarget(t)) return true;
+  const replaceable = db.prepare(`SELECT COUNT(*) n ${REPLACEABLE_BOT_REGS}`).get(t.id).n;
+  return realRegistrants(t.id) - replaceable >= Math.min(t.max_players, MAX_TOURNAMENT_PLAYERS);
+}
+
 /** Registrations an event holds now, bots included. */
 function realRegistrants(id) {
   return db.prepare('SELECT COUNT(*) n FROM tourney_regs WHERE tournament_id=?').get(id).n;
@@ -4836,7 +4845,7 @@ const server = http.createServer(async (req, res) => {
           row.overlay = Math.max(0, t.gtd - (funded || 0));
         }
         if (isFlipGo(t)) return { ...row, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
-        if (active && t.phase_type !== 'final') row.registrationFull = tournamentIsFull(t, TOURNAMENT_ROOMS.get(t.id));
+        if (active && t.phase_type !== 'final') row.registrationFull = fullForNewEntry(t, TOURNAMENT_ROOMS.get(t.id));
         if (!isShortDeckBounty(t)) row.entryTicket = entryTicket(t, lookup);
         return row;
       });
@@ -5018,7 +5027,7 @@ const server = http.createServer(async (req, res) => {
         : [];
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
-      const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      const lobby = tournamentLobby({ t, room, full: fullForNewEntry(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
       let flightClock;
       if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status) && !hasLegacyFlipEntries(t.id)){
         const flights=flipFlights(db,id,null);
@@ -8187,6 +8196,7 @@ function startRotationCoverage(eventId, now) {
 }
 const scheduledEvents = createSweepAttempts();
 const BOT_REGS=`FROM tourney_regs r JOIN play_rotation_bots b ON b.user_id=r.user_id WHERE r.tournament_id=?`;
+const REPLACEABLE_BOT_REGS=`${BOT_REGS} AND r.entry_id NOT LIKE 'satellite:%'`;
 const houseBots=createHouseBots({
   seats: MAX_TOURNAMENT_PLAYERS,
   counts: (id) => {
@@ -8199,7 +8209,7 @@ const houseBots=createHouseBots({
   isEntered: (id, userId) => !!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id, userId),
   enter: (userId, t) => registerTournamentEntry(userId, t, randomUUID(), true),
   // A seat won in a satellite is never taken back.
-  lastBots: (id, n) => db.prepare(`SELECT r.user_id ${BOT_REGS} AND r.entry_id NOT LIKE 'satellite:%' ORDER BY r.rowid DESC LIMIT ?`).all(id, n).map((r) => r.user_id),
+  lastBots: (id, n) => db.prepare(`SELECT r.user_id ${REPLACEABLE_BOT_REGS} ORDER BY r.rowid DESC LIMIT ?`).all(id, n).map((r) => r.user_id),
   withdraw: (userId, t) => refundTournamentEntry(userId, t),
 });
 /** New bot entries per scheduler sweep, so filling every event never holds up the tables. */

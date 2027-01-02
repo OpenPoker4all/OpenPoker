@@ -95,6 +95,9 @@ test('seeded events advertise real labelled bots, admit people, and play with bo
 
     // The room holds 144 seats: with the event capped at 120, a person takes a bot's place.
     writeFixture(srv.dataDir, (d) => d.prepare("UPDATE tournaments SET max_players=120 WHERE id='t9'").run());
+    const atCapacity = (await srv.get('/api/tournaments')).data.tournaments.find(t => t.id === 't9');
+    assert.equal(atCapacity.registrationFull, false, 'a person can replace a pre-start house bot');
+    assert.equal((await event('t9')).lateReg.open, true, 'the lobby offers the same seat');
     const signup = await srv.post('/api/auth/register', { body: { login: 'house_person', nick: 'HousePerson', password: 'secret12' } });
     assert.equal(signup.status, 200, JSON.stringify(signup.data));
     const person = signup.data;
@@ -103,6 +106,13 @@ test('seeded events advertise real labelled bots, admit people, and play with bo
     const after = (await srv.get('/api/tournaments')).data.tournaments.find((t) => t.id === 't9');
     assert.equal(after.entrants, 120);
     assert.equal(after.bots, 119);
+    assert.equal(after.registrationFull, false, 'another bot can still give up its seat');
+
+    // Bot-owned satellite seats are protected by the same rule as human seats.
+    writeFixture(srv.dataDir, d => d.prepare(`UPDATE tourney_regs SET entry_id='satellite:' || entry_id
+      WHERE tournament_id='t9' AND user_id IN (SELECT user_id FROM play_rotation_bots)`).run());
+    assert.equal((await event('t9')).lateReg.full, true);
+    assert.equal((await srv.get('/api/tournaments')).data.tournaments.find(t => t.id === 't9').registrationFull, true);
 
     // A due event starts and is played by its bots although no person entered.
     writeFixture(srv.dataDir, (d) => d.prepare("UPDATE tournaments SET start_at=? WHERE id='t1'").run(new Date(Date.now() - 1000).toISOString()));
