@@ -247,3 +247,20 @@ test('a future synchronized event never advertises a break before it starts', ()
   assert.equal(inside.breaks.nextBreakAt, START + 57 * 60000);
   assert.equal(inside.nextBreak.endAt, START + 60 * 60000);
 });
+
+test('GG defaults missing break settings to the synchronized hourly break', () => {
+  const t = { ...base, start_at: '2026-11-14T18:42:00Z', payout_curve: 'gg', break_every_min: null, break_len_min: null };
+  const lobby = tournamentLobby({ t, room: null, now: Date.parse('2026-11-14T18:56:00Z') });
+  assert.equal(lobby.breaks.onBreak, true);
+  assert.equal(tournamentLobby({ t, now: START }).breaks.nextBreakAt, START + 55 * 60000);
+  assert.equal(tournamentLobby({ t: { ...t, break_every_min: 0 }, now: START }).breaks.nextBreakAt, null);
+});
+
+test('late registration level excludes a synchronized break inside the window', () => {
+  const t = { ...base, start_at: '2027-01-03T04:50:00Z', blind_speed: 8, late_reg: 48,
+    payout_curve: 'gg', break_every_min: 60, break_len_min: 5, break_sync_min: 55 };
+  assert.equal(lateRegistration(t, Date.parse('2027-01-03T05:30:00Z')).closesAtLevel, 6);
+  assert.equal(lateRegistration({ ...t, late_reg: 13 }).closesAtLevel, 1);
+  assert.equal(lateRegistration({ ...t, late_reg: 14 }).closesAtLevel, 2);
+  assert.equal(lateRegistration({ ...t, late_reg: 74 }).closesAtLevel, 8);
+});

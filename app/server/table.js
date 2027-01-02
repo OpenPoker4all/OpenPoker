@@ -2766,8 +2766,14 @@ export class PokerTable {
   seatView(s, viewerId, now) {
     if (!s.player) {
       const r = this.reservations.get(s.index);
-      if (!r || r.until <= now) return { seat: s.index, empty: true };
-      return { seat: s.index, empty: true, reserved: true, mine: viewerId != null && r.playerId === viewerId };
+      if (r && r.until > now) {
+        const mine = viewerId != null && r.playerId === viewerId;
+        return { seat: s.index, empty: true, reserved: true, mine, ...(mine ? { reservedUntil: r.until } : {}) };
+      }
+      if (this.holds.has(s.index) && this.holds.get(s.index) !== viewerId) {
+        return { seat: s.index, empty: true, reserved: true, mine: false };
+      }
+      return { seat: s.index, empty: true };
     }
     const p = s.player;
     const mine = viewerId != null && p.id === viewerId;
@@ -2823,7 +2829,7 @@ export class PokerTable {
     if (this.rush) own.quickFold = this.quickFoldState(viewerId);
     own.flipBurn = this.flipBurn && this.seatOf(viewerId)?.player.flipBurnIndex == null && this.seatOf(viewerId)?.player.cards.length === 3 ? this.flipBurn : null;
     for (const s of this.seats) {
-      const holder = s.player ? s.player.id : this.reservations.get(s.index)?.playerId;
+      const holder = s.player ? s.player.id : (this.reservations.get(s.index)?.playerId ?? this.holds.get(s.index));
       if (holder === viewerId) seats[s.index] = this.seatView(s, viewerId, now);
     }
     return { own, seats };

@@ -86,6 +86,29 @@ test('Flipout mode forces every player all-in on EVERY hand automatically', () =
   assert.equal(t.street, 'ended', 'hand 2 ALSO runs straight to showdown');
 });
 
+test('a fresh two-table event starting inside a break deals only when it ends', t => {
+  const now = Date.UTC(2027, 0, 3, 4, 56);
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const { room, tables } = harness({ seats: 2, tournament: {
+    payoutCurve: 'gg', break_every_min: 60, break_len_min: 5, break_sync_min: 55,
+    blindEvery: 8, baseSb: 50, baseBb: 100, startingStack: 10_000,
+  } });
+  room.startClock();
+  const field = [1, 2, 3, 4].map(id => ({ id, nick: 'Player ' + id }));
+  assert.deepEqual(room.seatRegistrants(field, { stack: 10_000 }).failed, []);
+  assert.equal(tables.size, 2);
+  for (const table of tables.values()) {
+    assert.equal(table.handNo, 0);
+    assert.deepEqual(table.occupiedSeats().map(s => s.player.stack), [10_000, 10_000]);
+  }
+  t.mock.timers.tick(4 * 60_000);
+  room.syncLifecycle();
+  for (const table of tables.values()) {
+    table.maybeStart();
+    assert.equal(table.handNo, 1);
+  }
+});
+
 test('G13: a room restored during the synchronized break deals no hand until the break is over', (t) => {
   // The break is worked out by the lifecycle sync. A restored room seats its players before its
   // first sync, and the seats tried to deal: after a restart one hand was dealt inside the break.

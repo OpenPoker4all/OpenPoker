@@ -10,6 +10,12 @@
     position: relative; flex: 1 1 auto; min-width: 0; min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 0; padding-inline-start: 18px;
     border: 0; background: none; color: #fff6e6; font: inherit; text-align: start; cursor: pointer;
   }
+  /* Leave room for Join Wait List without squeezing the stakes under the counts. */
+  .ms-wait .ms-main { display: grid; grid-template-columns: minmax(0, 1fr) 18px; gap: 5px; padding-block: 10px; }
+  .ms-wait .ms-meta { justify-items: start; white-space: normal; }
+  .ms-wait .ms-counts { flex-wrap: wrap; }
+  .ms-wait .ms-chevron { grid-column: 2; grid-row: 1 / 3; }
+  .ms-wait .ms-stakes b { white-space: normal; }
   .ms-main:focus-visible { outline: 2px solid #f2dba8; outline-offset: -4px; border-radius: 14px; }
   .ms-stakes { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
   .ms-stakes b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -42,7 +48,7 @@
   /* Your two cards are in front of you; naming them again pushed the label under a neighbour's bet. */
   .table-screen .stage-portrait .hand-hole { display: none; }
   /* The stake row above already says the game, the size and the buy-in: a table needs its name and seats. */
-  .ms-item .mt-row :is(.mt-tag, .mt-max, .mt-stakes, .mt-buyin) { display: none; }
+  .ms-item .mt-row :is(.mt-tag, .mt-max, .mt-stakes, .mt-buyin:not(.mt-queue)) { display: none; }
   .ms-item .mt-row { min-height: 50px; padding-left: 14px; align-items: center; }
   .ms-item .mt-chips .mt-chip { padding: 0; border: 0; background: none; color: #fff6e6; font-size: 15px; }
   .ms-item .mt-seats { height: 32px; }

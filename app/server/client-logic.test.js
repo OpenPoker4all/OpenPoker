@@ -9,10 +9,11 @@ import { heroHoldsHand, showdownComplete, showdownPlan } from '../src/game/showd
 import { buildLabel } from '../src/lib/version.ts';
 import { bestHand } from '../src/game/eval.ts';
 import {
-  WAITLIST_TABLE_CAP, waitlistActionFor, waitCount,
+  WAITLIST_TABLE_CAP, waitlistActionFor, waitCount, availableSeats,
   offerSecondsLeft, formatCountdown, isOfferUrgent, offerProgress, chipCount, waitlistChipLabel,
   queuePositionLabel, groupKeyOf, queueName, applyQueueUpdate, groupActionFor,
 } from '../src/lib/waitlist.ts';
+
 import {
   TAB_GAMES, pillsFor, columnsFor, COLUMN_LABEL, variantOf, VARIANT_LABEL, tableSizeChip, promotionOf,
   DEFAULT_TAB_FILTERS, filtersForTab, withTabFilters, parseFilterPrefs, filterTables, sortTables,
@@ -25,6 +26,22 @@ import {
 import {
   ordinal as prizeOrdinal, placeLabel, prizeText, placesPaidLabel, bubbleLabel, bubbleStatus, finishToast, finishTitle, finishBreakdown, finishPaid, finishPrizeText, finishRefundText,
 } from '../src/lib/tournamentPrizes.ts';
+
+test('a held last seat offers a queue, preserves position and is excluded from group seating', () => {
+  const held = { id: 'a', game: 'holdem', sb: 50, bb: 100, players: 1, seats: 2, heldSeats: 1, groupWait: 2, wait: 1 };
+  assert.equal(availableSeats(held), 0);
+  assert.equal(waitlistActionFor(held), 'joinWait');
+  assert.equal(waitlistActionFor(held, 1), 'queued');
+  assert.equal(waitlistActionFor({ ...held, wait: WAITLIST_TABLE_CAP }), 'full');
+  const [group] = groupTables([held]);
+  assert.equal(group.action, 'joinWait');
+  assert.equal(group.groupWait, 2);
+  assert.equal(group.wait, 1);
+  assert.equal(group.bestSeat, null);
+  const free = { ...held, id: 'b', heldSeats: 0 };
+  assert.equal(waitlistActionFor(free), 'join');
+  assert.equal(groupTables([held, free])[0].bestSeat, free);
+});
 
 const ctx = (over = {}) => ({
   pot: 300, currentBet: 0, minRaise: 100, bb: 100, myBet: 0, myStack: 5000, maxRaiseTo: 0, street: 'flop', ...over,

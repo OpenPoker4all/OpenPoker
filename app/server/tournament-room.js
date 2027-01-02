@@ -797,6 +797,12 @@ export class TournamentRoom {
   startClock(now = Date.now()) {
     this.tournament.level = 1;
     this.tournament.levelStartedAt = now;
+    // Seating can immediately call maybeStart before the first lifecycle sweep.
+    // Prime the synchronized GG break barrier so a start inside :55–:00 never deals.
+    if (this.tournament.payoutCurve === 'gg') {
+      const brk = nextBreakWindow(this.tournament, now);
+      this.tournament.activeBreak = brk?.active ? brk : null;
+    }
   }
 
   /** Create a flight table if it is not open yet. */
