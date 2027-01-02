@@ -3,7 +3,7 @@ import { freerollWithoutPool, listedPrizePool } from './tournamentPrizes.ts';
 import { registrationOpen, type TournamentLike } from './tournamentFilters.ts';
 
 const MINUTE_MS = 60_000;
-/** At or above this many minutes a countdown reads "145 min(s)" instead of mm:ss. */
+/** At or above this many minutes a countdown reads "2h 25m" instead of mm:ss. */
 const LONG_COUNTDOWN_MIN = 100;
 
 /** One row of the phone Poker list: a lobby tab with its icon and the perk badge it really has. */
@@ -46,7 +46,7 @@ export type EventClock = {
 function countdown(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const min = Math.floor(totalSec / 60);
-  if (min >= LONG_COUNTDOWN_MIN) return `${min} min(s)`;
+  if (min >= LONG_COUNTDOWN_MIN) return `${Math.floor(min / 60)}h ${min % 60}m`;
   return `${String(min).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
 }
 

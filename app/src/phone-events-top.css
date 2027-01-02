@@ -88,3 +88,10 @@
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .me .series-chip.has-art.on::after { animation: none; }
 }
+@media (max-width: 760px) {
+  .me-hero--promo .me-hero-copy { right: 38%; }
+  .me-hero--promo .me-hero-copy b {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; overflow-wrap: anywhere; font-size: clamp(16px, 5vw, 21px);
+  }
+}

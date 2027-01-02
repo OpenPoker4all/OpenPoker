@@ -44,6 +44,7 @@ const FORMAT_TILES: readonly { key: string; label: string; emblem: string; tone:
 
 type Props = {
   list: readonly any[];
+  registered: readonly string[];
   featured: any | null;
   heroArt?: string;
   filters: TournamentFilters;
@@ -85,7 +86,7 @@ function prizeLabel(t: any): string {
 
 const startLabel = (iso: string) => new Date(iso).toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTMLElement) => void }) {
+function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: number; onOpen: (card: HTMLElement) => void }) {
   const bounties = bountyFund(t);
   const clock = eventClock(t, now);
   const band = buyinBandOf(t);
@@ -99,9 +100,9 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
           <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
           <b>Completed</b>
         </> : <>
-          <b>{t.status === 'running' ? 'Running' : clock.label}</b>
+          <b>{joined ? 'Registered' : t.status === 'running' ? 'Running' : clock.label}</b>
           {t.status === 'running' ? <><strong className="me-clock-live">Live</strong><LateRegistrationClock t={t}/></> : clock.value
-            ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
+            ? <><small>{clock.caption}</small><strong className={clock.value.includes('h') ? 'long' : ''}>{clock.value}</strong></>
             : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
         </>}
       </span>
@@ -127,7 +128,7 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
 }
 
 /** Phone Events tab: hero, format tiles, search + filter toggles, category rail and countdown rows. */
-export function MobileEvents({ list, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
+export function MobileEvents({ list, registered, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
   const now = useNow();
   const orderedEvents = useMemo(() => mobileEventOrder(list), [list]);
   const [searchOpen, setSearchOpen] = useState(filters.search !== '');
@@ -169,7 +170,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
   const isFreeOpen = (t: any) => buyinBandOf(t) === 'free' && registrationOpen(t, now);
-  const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
+  const joined = orderedEvents.find(t => registered.includes(t.id) && (t.status === 'registering' || t.status === 'running'));
+  const promo = joined ?? orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
     ?? orderedEvents.find(isFreeOpen);
   const activeEvents = orderedEvents.filter((t) => t.status === 'running' || t.status === 'registering');
   const completedEvents = orderedEvents.filter((t) => t.status !== 'running' && t.status !== 'registering');
@@ -188,10 +190,9 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
             ))}
           </span>
           <span className="me-hero-copy">
-            <small>Free to play</small>
-            <b>Daily Freeroll</b>
-            <strong>&amp; Rewards</strong>
-            <span>Buy-in · Freeroll</span>
+            <small>{joined ? 'Registered' : 'Free entry'}</small>
+            <b>{playName(promo.name)}</b>
+            <span>{promo.status === 'running' ? (joined ? 'Live now' : 'Late registration') : startLabel(promo.start_at)}</span>
           </span>
         </button>
       </HeroCarousel>}
@@ -243,7 +244,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       <TournamentCategoryRail active={filters.category} only={PHONE_CHIPS} onChange={(category) => onFilters({ category })} />
 
       <div className="me-list">
-        {shownEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {shownEvents.map((t) => <EventRow key={t.id} t={t} joined={registered.includes(t.id)} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
         {hiddenCompleted > 0 && (
           <button type="button" className="me-more" onClick={() => setCompletedLimit((n) => n + COMPLETED_STEP)}>
             Show more completed ({hiddenCompleted} left)

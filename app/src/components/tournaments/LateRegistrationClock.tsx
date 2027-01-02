@@ -9,5 +9,5 @@ export function LateRegistrationClock({t}: {t: TournamentLike}) {
   if(t.status!=='running') return null;
   const clock=eventClock(t,now);
   if(clock.tone!=='late') return null;
-  return <span className={"late-registration-clock"+(clock.value.includes('min')?' long':'')} aria-label={`Late registration closes in ${clock.value}`}>{clock.value}</span>;
+  return <span className={"late-registration-clock"+(clock.value.includes('h')?' long':'')} aria-label={`Late registration closes in ${clock.value}`}>{clock.value}</span>;
 }

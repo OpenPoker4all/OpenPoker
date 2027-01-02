@@ -296,6 +296,7 @@ import { onceATurn } from './once-a-turn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
+const WHEEL_PRIZES = Object.freeze([0, 500, 1000, 2500, 5000, 10000, 25000, 100000]);
 const APP_DIR = path.join(__dirname, '..');
 
 function localPort() {
@@ -6006,12 +6007,16 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const day = new Date().toISOString().slice(0, 10);
       const already = getClaim(u.id, 'daily', day);
-      return json(res, 200, { claimed: !!already?.claimed, amount: already?.amount || 0 });
+      const spin = getClaim(u.id, 'fishbuffet', day);
+      return json(res, 200, {
+        claimed: !!already?.claimed, amount: already?.amount || 0,
+        wheel: { claimed: !!spin?.claimed, amount: spin?.amount || 0, prizes: WHEEL_PRIZES },
+      });
     }
 
     if (p === '/api/rewards/spin' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
-      const prizes = [0, 500, 1000, 2500, 5000, 10000, 25000, 100000];
+      const prizes = WHEEL_PRIZES;
       // One free spin per day: an unlimited wheel was an unlimited source of chips.
       const day = new Date().toISOString().slice(0, 10);
       if (getClaim(u.id, 'fishbuffet', day)?.claimed) return json(res, 400, { error: 'You already used today\'s spin. Come back tomorrow.' });

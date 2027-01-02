@@ -103,3 +103,8 @@
 
 .entry-seat summary { color: #ebcc91; padding-block: 12px; cursor: pointer; font-weight: 600; }
 .entry-seat:not([open]) .seat-picker { display: none; }
+.session-receipt .receipt-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.session-receipt .receipt-links button {
+  flex: 1 1 125px; min-height: 44px; border: 1px solid #68522c; border-radius: 10px;
+  background: #19160f; color: #ffda84; font-size: 14px; font-weight: 700;
+}

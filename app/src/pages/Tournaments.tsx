@@ -298,6 +298,7 @@ export function Tournaments() {
     {isPhone ? (
       <MobileShell showBrand><MobileEvents
         list={list}
+        registered={registered}
         featured={featured || null}
         heroArt={SERIES_ART[filters.category]}
         filters={filters}
