@@ -1,6 +1,7 @@
 // The PKO rows of the tournament lobby's Info tab for a progressive knockout (PKO) event: GG shows the total
 // bounty and the highest bounty still in play.
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { pkoBountyRows, bountyEntryRule, mysteryEnvelopeValue } from '../src/lib/pkoLobby.ts';
 
@@ -46,4 +47,41 @@ test('the Mystery envelopes row follows the live pool on the GG curve', () => {
   const house = { mode: 'MYSTERY', status: 'registering' };
   assert.equal(mysteryEnvelopeValue(house, { envelopesRemaining: 3, highestRemaining: 900 }, fmt), '3 left · largest 900');
   assert.equal(mysteryEnvelopeValue(house, {}, fmt), 'Set after registration closes');
+});
+
+test('Final Day Info describes qualification and carried chips without offering another registration', async t => {
+  // Load the actual Info tab model, including its browser-style module imports.
+  const { createServer } = await import('vite');
+  const vite = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)), configFile: false, esbuild: { jsx: 'automatic' },
+    server: { middlewareMode: true, watch: null, hmr: false },
+    optimizeDeps: { noDiscovery: true } });
+  t.after(() => vite.close());
+  const { infoRows: lobbyRows } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const event = { ...pko, mode: 'STANDARD', bounty_variant: '', bounty: 0, entrants: 2,
+    phase_type: 'final', reentry_max: 0, rebuy_max: 0, unreg_cutoff_min: 2, early_bird_pct: 10 };
+  const detail = { structure: [{ bb: 100, minutes: 8 }], lateReg: { open: false }, tables: [], payouts: [] };
+  for (const status of ['registering', 'running', 'completed']) {
+    for (const buyin of [0, 1000]) {
+      const rows = lobbyRows({ ...event, status, buyin, fee: buyin / 10 }, detail);
+      assert.equal(row(rows, 'Entry'), 'By qualification');
+      assert.equal(row(rows, 'Starting Stack'), 'Carried from Day 1');
+      assert.equal(row(rows, 'Qualifiers'), '2');
+      for (const label of ['Buy-in', 'Buy-in Split', 'Entries', 'Late Reg.', 'Unregister Cutoff', 'Early Bird', 'Re-Entry'])
+        assert.equal(row(rows, label), undefined, label);
+      assert.equal(row(rows, 'Blind Interval'), '8 minutes');
+    }
+  }
+  const { RulesPanel } = await vite.ssrLoadModule('/src/components/tournaments/TournamentLobbyPanels.tsx');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  for (const [mode, expected] of [['best', /largest qualifying stack/], ['combine', /qualifying stacks are combined/]]) {
+    const rules = renderToStaticMarkup(RulesPanel({ t: { ...event, day1_carry_mode: mode } }));
+    assert.doesNotMatch(rules, /Everyone starts with the same stack/);
+    assert.match(rules, expected);
+  }
+  const flight = lobbyRows({ ...event, phase_type: 'day1' }, detail);
+  assert.match(row(flight, 'Starting Stack'), /10,000 tournament chips/);
+  assert.ok(row(flight, 'Buy-in Split'));
+  assert.match(row(flight, 'Entries'), /one stack per registration/);
+  assert.ok(row(flight, 'Unregister Cutoff'));
 });

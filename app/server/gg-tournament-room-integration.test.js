@@ -1078,6 +1078,7 @@ test('Review #12: Funded mystery envelope pool and drawn history survive snapsho
   tbl.sit({ id: 2, nick: 'B' }, 1, 20_000);
   tbl.sit({ id: 3, nick: 'C' }, 2, 20_000);
   room.syncLifecycle();
+  assert.deepEqual(room.payouts(), [], 'funded envelopes do not create zero-value cash places');
   assert.equal(room.tournament.mysteryItmUnlocked, true);
   assert.equal(room.tournament.mysteryPool.envelopes.length, 2);
   // Simulate drawing one envelope

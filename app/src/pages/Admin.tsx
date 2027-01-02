@@ -218,6 +218,7 @@ export function Admin() {
   const currentUserKey = useRef(userKey);
   const [editing, setEditing] = useState<any>(null);
   const [local, setLocal] = useState<any>({});
+  const guaranteeLocked = !!editing?.guaranteeLocked;
   const [initialDraft, setInitialDraft] = useState('');
   const startDraft = (value: object) => {
     setInitialDraft(JSON.stringify(value));
@@ -1174,7 +1175,7 @@ export function Admin() {
                         <td>
                           <div className="row" style={{ gap: 3 }}>
                             <button className="btn btn-gold btn-sm" disabled={opsBusy} onClick={() => void openTourneyControl(t.id)}>Control</button>
-                            {isAdmin && <><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney' }); startDraft({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
+                            {isAdmin && <><button className="btn btn-ghost btn-sm" onClick={() => { setEditing({ kind: 'tourney', guaranteeLocked: t.guaranteeLocked }); startDraft({ ...t, start_at: localDateTime(t.start_at) }); }}>Edit</button>
                             <button className="btn btn-ghost btn-sm" onClick={() => setRecord({ kind: 'tournament', id: t.id, name: t.name })}>History</button>
                             <MoreActions>
                             {canCancelTournament(t) && <button className="btn btn-ghost btn-sm" onClick={() => cancelTournament(t)}>Cancel &amp; refund</button>}
@@ -1320,7 +1321,7 @@ export function Admin() {
 
       {editing && (
         <div className={"modal-backdrop" + (editing.preset === 'play_flip_go' ? ' flip-go-create-backdrop' : '')} onClick={closeDraft}>
-          <div className={"modal wide" + (editing.kind === 'satelliteTarget' ? ' satellite-target-modal' : '') + (editing.preset === 'play_flip_go' ? ' flip-go-create-modal' : '')} onClick={(e) => e.stopPropagation()}>
+          <div className={"modal wide" + (editing.kind === 'tourney' ? ' tournament-editor' : '') + (editing.kind === 'satelliteTarget' ? ' satellite-target-modal' : '') + (editing.preset === 'play_flip_go' ? ' flip-go-create-modal' : '')} onClick={(e) => e.stopPropagation()}>
             <div className="modal-head"><h3>{formTitle(editing.kind, !local.id)}</h3><button className="title-icon" onClick={closeDraft}>✕</button></div>
             <div className="modal-body">
               {editing.kind === 'table' && (
@@ -1345,7 +1346,7 @@ export function Admin() {
                   {editing.preset === 'play_short_deck_pko' && <div className="admin-note">Fixed preset: 994 entry + 86 fee, 500 bounty, 144 seats. Settlement uses Play Money Short Deck PKO rules.</div>}
                   <Field label="Name"><input className="admin-input" value={local.name ?? ''} onChange={(e) => setLocal({ ...local, name: e.target.value })} /></Field>
                   {(editing.preset === 'play_mystery_battle' || editing.preset === 'play_holdem_pko' ? [] : editing.preset === 'play_flip_go' ? ['buyin','fee','gtd','max_players'] : ['buyin', 'fee', 'gtd', 'starting_stack', 'blind_speed', 'late_reg', 'bounty']).map((f) => (
-                    <Field key={f} label={fieldLabel('tourney', f, local)}><input className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
+                    <Field key={f} label={fieldLabel('tourney', f, local) + (f === 'gtd' && guaranteeLocked ? ' · Locked after entry' : '')}><input disabled={f === 'gtd' && guaranteeLocked} className="admin-input" type="number" min={editing.preset==='play_flip_go'?(f==='buyin'?1:f==='max_players'?2:0):undefined} step={1} value={local[f] ?? 0} onChange={(e) => setLocal({ ...local, [f]: Number(e.target.value) })} /></Field>
                   ))}
                   <Field label="Start (local time)"><input className="admin-input" type="datetime-local" value={local.start_at ?? ''} onChange={(e) => setLocal({ ...local, start_at: e.target.value })} /></Field>
                   {editing.preset === 'play_flip_go' && <FlipGoPrizeTablesEditor value={local.go_prize_tables} onChange={(go_prize_tables) => setLocal({ ...local, go_prize_tables })} />}
