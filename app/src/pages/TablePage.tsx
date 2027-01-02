@@ -9,6 +9,7 @@ import {GoDealPanel} from '../components/GoDealPanel';
 import { consumeSpinIntent, spinChips, spinTableChips } from '../lib/spinEntry';
 import { EMERALD_RAIL_RATIO } from '../game/tableStage';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SIGN_UP_ROUTE } from '../lib/entryRoute';
 import { seatFlag } from '../lib/seatFlag';
 import { useApp } from '../lib/store';
 import { api, chips, getToken, hasAuthSession } from '../lib/api';
@@ -2722,6 +2723,10 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
               <div className="between"><span>Session result</span><b>{exitSummary.net > 0 && '+'}{playMoney(exitSummary.net)}</b></div>
               <div className="between"><span>Wallet balance</span><b>{playMoney(exitSummary.wallet)}</b></div>
             </div>
+            {!openedByAnotherWindow() && <div className="receipt-links">
+              <button type="button" onClick={() => navigate('/missions')}>Daily missions</button>
+              {user?.is_guest && !FRAMED && <button type="button" onClick={() => navigate(SIGN_UP_ROUTE)}>Save guest progress</button>}
+            </div>}
             <div className="modal-foot"><button className="btn btn-gold" onClick={() => { setExitSummary(null); if (openedByAnotherWindow()) window.close(); else navigate('/?play=1'); }}>Back to lobby</button></div>
           </div>
         </div>

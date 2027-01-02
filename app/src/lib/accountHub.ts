@@ -1,4 +1,5 @@
 // Phone My Page hub: its entries and the VIP progress bar. Free of React so Node can test it.
+import { FRAMED } from './framed.ts';
 
 /** Where a hub entry goes: a My Page pane (`tab`) or another page (`route`). */
 export type HubTarget = { readonly tab: string } | { readonly route: string };
@@ -65,16 +66,17 @@ export type AccountIdentity = {
 
 /**
  * How the profile card names the account. A guest plays on a throwaway account that
- * signing out abandons, so the page says so and offers a free account instead.
+ * signing out abandons, so the page says so and offers a free account instead. Inside another
+ * website it makes no such offer: an account opened in its own tab cannot take over the frame's guest.
  */
-export function accountIdentity(user: { readonly is_guest?: boolean } | null | undefined): AccountIdentity {
+export function accountIdentity(user: { readonly is_guest?: boolean } | null | undefined, framed = FRAMED): AccountIdentity {
   if (user?.is_guest) {
     return {
       guest: true,
       badge: 'Guest',
       signOutLabel: 'Leave guest mode',
       signOutWarning: 'Leave guest mode? Your guest chips, tickets and progress will be lost.',
-      upgradeCopy: 'Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.',
+      upgradeCopy: framed ? null : 'Guest progress stays on this device. Create a free account to keep chips, missions and hand history on every device.',
     };
   }
   return { guest: false, badge: 'OpenPlayers Account', signOutLabel: 'Sign out', signOutWarning: null, upgradeCopy: null };

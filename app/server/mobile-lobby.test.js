@@ -17,8 +17,11 @@ test('a late-reg event counts down to the close of late registration', () => {
   assert.deepEqual(clock, { tone: 'late', label: 'Late reg', caption: 'Ends in', value: '50:00' });
 });
 
-test('countdowns of 100 minutes or more read as whole minutes', () => {
-  assert.equal(eventClock(event({ status: 'running', start_at: at(-5), late_reg: 150 }), NOW).value, '145 min(s)');
+test('long waits fit the phone clock without asking players to convert minutes', () => {
+  assert.equal(eventClock(event({ start_at: at(1796) }), NOW).value, '29h 56m');
+  assert.equal(eventClock(event({ start_at: at(100) }), NOW).value, '1h 40m');
+  assert.equal(eventClock(event({ start_at: at(99.5) }), NOW).value, '99:30');
+  assert.equal(eventClock(event({ status: 'running', start_at: at(-5), late_reg: 150 }), NOW).value, '2h 25m');
 });
 
 test('a running event past late registration shows no countdown', () => {

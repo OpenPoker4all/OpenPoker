@@ -447,8 +447,12 @@ export const api = {
   claimHoneymoon: (step: string) => request<any>('/api/honeymoon/claim', { method: 'POST', body: JSON.stringify({ step }) }),
   ggcare: () => request<any>('/api/ggcare'),
   claimCare: () => request<any>('/api/ggcare/claim', { method: 'POST' }),
-  rewardsDaily: () => request<{ claimed: boolean; amount: number }>('/api/rewards/daily'),
-  spin: () => request<any>('/api/rewards/spin', { method: 'POST' }),
+  claimDaily: () => request<{ amount: number }>('/api/rewards/daily', { method: 'POST' }),
+  rewardsDaily: () => request<{
+    claimed: boolean; amount: number;
+    wheel: { claimed: boolean; amount: number; prizes: number[] };
+  }>('/api/rewards/daily'),
+  spin: () => request<{ index: number; amount: number }>('/api/rewards/spin', { method: 'POST' }),
   admin: {
     closeLiveTable: (id: string) => request<{ ok: true }>(`/api/admin/live/${encodeURIComponent(id)}/close`, { method: 'POST' }),
     reports: ({ status, limit, offset }: { status: AdminReportStatus; limit: number; offset: number }) =>

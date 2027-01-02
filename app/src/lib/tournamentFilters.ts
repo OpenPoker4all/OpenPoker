@@ -1,6 +1,8 @@
 // Pure tournament category + filter state (P0 slice W6 / F3). Free of React so Node can test it.
 
-/** The tournament fields the filters read. Amounts are in cents, times in minutes. */
+import { usesWholePlayChips } from './tournamentMoney.ts';
+
+/** Tournament prices can be whole chips or hundredths. Registration durations are minutes. */
 export type TournamentLike = {
   readonly id: string;
   readonly name: string;
@@ -8,6 +10,13 @@ export type TournamentLike = {
   readonly start_at: string;
   readonly buyin: number;
   readonly fee: number;
+  readonly play_money?: boolean | number;
+  readonly chip_economy?: boolean | number;
+  readonly payout_curve?: string | null;
+  readonly entrants?: number;
+  readonly max_players?: number;
+  readonly activeEntries?: number;
+  readonly registrationFull?: boolean;
   readonly format?: string | null;
   readonly mode?: string | null;
   readonly blind_speed?: number | null;
@@ -107,7 +116,7 @@ export const CATEGORIES: readonly Category[] = [
 const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
 
 export function inCategory(t: TournamentLike, key: string): boolean {
-  if (key === 'ggmasters') return buyinBandOf(t) === 'free' && t.phase_type !== 'final';
+  if (key === 'ggmasters') return buyinBandOf(t) === 'free';
   if (key === 'rebuy') return Number(t.rebuy_max) !== 0 || Number(t.reentry_max) !== 0 || /rebuy|re-entry/i.test(t.name);
   if (key === 'shootout') return String(t.mode || '').toUpperCase() === 'SHOOTOUT' || Number(t.n_stacks) > 1 || /shootout|\bn-?stack|\b\d-stack/i.test(t.name);
   if (key === 'phased') return !!t.phase_type || /day\s*[12]|phase/i.test(t.name);
@@ -134,8 +143,10 @@ const MICRO_MAX = 500;   // cents, total buy-in ($5)
 const LOW_MAX = 2500;    // $25
 const MID_MAX = 10000;   // $100
 
-export function buyinBandOf(t: TournamentLike): Exclude<BuyinBand, 'all'> {
-  const total = (Number(t.buyin) || 0) + (Number(t.fee) || 0);
+export function buyinBandOf(t: TournamentLike): Exclude<BuyinBand, 'all'> | 'qualification' {
+  if (t.phase_type === 'final') return 'qualification';
+  const price = (Number(t.buyin) || 0) + (Number(t.fee) || 0);
+  const total = t.chip_economy || usesWholePlayChips(t) ? price * 100 : price;
   if (total <= 0) return 'free';
   if (total <= MICRO_MAX) return 'micro';
   if (total <= LOW_MAX) return 'low';
@@ -160,17 +171,25 @@ export function speedOf(t: TournamentLike): Exclude<SpeedFilter, 'all'> {
 
 const MINUTE_MS = 60_000;
 
-/** Registering, late reg (running and inside the late-registration window), running or completed. */
+export function registrationFull(t: TournamentLike): boolean {
+  // A re-entry may increase cumulative entries without occupying another seat.
+  if (t.status !== 'registering' && t.status !== 'running') return false;
+  if (t.ruleset === 'play_flip_go') return t.registrationFull ?? false;
+  return t.registrationFull ?? (Number(t.max_players) > 0 && Number(t.activeEntries ?? t.entrants) >= Number(t.max_players));
+}
+
+export function registrationOpen(t: TournamentLike, nowMs: number): boolean {
+  if (t.phase_type === 'final' || t.itm_closed || registrationFull(t)) return false;
+  if (t.status !== 'registering' && t.status !== 'running') return false;
+  const closes = t.entry_closes_at || t.registration_closed_at || (Date.parse(t.start_at) + (Number(t.late_reg) || 0) * MINUTE_MS);
+  return nowMs < closes;
+}
+
 export function phaseOf(t: TournamentLike, nowMs: number): Phase {
   if (t.status === 'registering') return 'registering';
   if (t.status !== 'running') return 'completed';
-  const start = Date.parse(t.start_at);
-  const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
-  return !t.itm_closed && Number.isFinite(start) && nowMs < lateEnd ? 'late' : 'running';
+  return registrationOpen(t, nowMs) ? 'late' : 'running';
 }
-
-/** Whether a new entry is still taken: before the start, or in late registration. */
-export const registrationOpen = (t: TournamentLike, nowMs: number): boolean => ['registering', 'late'].includes(phaseOf(t, nowMs));
 
 export const PHASE_LABEL: Readonly<Record<Phase, string>> = {
   registering: 'Registering', late: 'Late reg', running: 'Running', completed: 'Completed',
@@ -188,6 +207,7 @@ export function filterTournaments<T extends TournamentLike>(list: readonly T[], 
     && (q.game === 'all' || gameOf(t) === q.game)
     && (q.buyin === 'all' || buyinBandOf(t) === q.buyin)
     && (q.status === 'all' || phaseOf(t, q.nowMs) === q.status)
+    && (q.status !== 'registering' || registrationOpen(t, q.nowMs))
     && (q.speed === 'all' || speedOf(t) === q.speed)
     && (!q.registeredOnly || q.registered.includes(t.id))
     && (!needle || t.name.toLowerCase().includes(needle)));

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { HTML_CSP, embedOriginFor, htmlSecurityHeaders, readEmbedOrigin } from './security.js';
+import { accountIdentity } from '../src/lib/accountHub.ts';
 import { FRAMED, accountTabUrl, isFramed, opensAccount, tokenKeyFor } from '../src/lib/framed.ts';
 
 const WORLD = 'https://world.example.org';
@@ -62,4 +63,11 @@ test('no page reads the player\'s own session around getToken', () => {
 test('the account tab keeps the page to return to', () => {
   assert.equal(accountTabUrl('https://openplayers.live', '/', 'login'), 'https://openplayers.live/#/login?form=login');
   assert.equal(accountTabUrl('https://openplayers.live', '/login?form=login&returnTo=c%2Fred', 'register'), 'https://openplayers.live/#/login?form=register&returnTo=c%2Fred');
+});
+
+test('a framed guest is not promised that an account keeps their progress', () => {
+  assert.equal(accountIdentity({ is_guest: true }, true).upgradeCopy, null);
+  assert.match(accountIdentity({ is_guest: true }, false).upgradeCopy, /Create a free account/);
+  const table = readFileSync(new URL('../src/pages/TablePage.tsx', import.meta.url), 'utf8');
+  assert.match(table, /is_guest && !FRAMED && <button[^\n]*Save guest progress/);
 });

@@ -47,10 +47,10 @@ test('tournament list, detail, lobby, prize tab and table hide a freeroll\'s emp
   const list = read('components/tournaments/TournamentReferenceList.tsx');
   assert.match(list, /const noPrizeYet = \(t: any\) => freerollWithoutPool\(t, prizePoolAmount\(t\)\) \|\| /, 'a freeroll with no pool still counts as no prize yet');
   assert.match(list, /\{noPrizeYet\(t\) \? '—' : eventMoney\(t, prizePoolAmount\(t\)\)\}/);
-  assert.match(list, /\{!freerollWithoutPool\(selected, prizePoolAmount\(selected\)\) && <div className="tref-detail-prize">/);
+  assert.match(list, /!freerollWithoutPool\(selected, prizePoolAmount\(selected\)\) && <div className="tref-detail-prize">/);
   const lobby = read('components/tournaments/TournamentLobby.tsx');
   assert.match(lobby, /const pool = advertisedPrizePool\(live, d\?\.prizePool \?\? /);
-  assert.match(lobby, /\{live\.mode === 'SATELLITE' && !cancelled \? <><small>Prize Pool<\/small><b>\{formatSatelliteTicket\(/);
+  assert.match(lobby, /live\.mode === 'SATELLITE' && !cancelled \? <><small>Prize Pool<\/small><b>\{formatSatelliteTicket\(/);
   assert.match(lobby, /: !freerollWithoutPool\(live, pool\) && <><small>Prize Pool<\/small>\{emptyPool \? <small>\{emptyPool\}<\/small> : <b>\{financial\(pool\)\}<\/b>\}<\/>\}/);
   assert.match(read('components/tournaments/TournamentLobbyPanels.tsx'), /if \(freerollWithoutPool\(d\.tournament, advertisedPrizePool\(d\.tournament, d\.prizePool\)\) && !d\.mysteryPool\) return <p className="tl-empty">This freeroll has no prize pool\.<\/p>;/);
   assert.match(read('components/table/TournamentHud.tsx'), /\{!freerollWithoutPool\(tournament, tournament\.prizePool\) && <div className=\{tickets/);

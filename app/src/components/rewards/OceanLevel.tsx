@@ -10,7 +10,7 @@ export function OceanLevel({ points, gems, onAbout }: { points: number; gems: nu
   return (
     <div className="ocean">
       <div className="ocean-hero">
-        <div className="ocean-gems"><span className="ocean-gem" aria-hidden="true" />{gems.toLocaleString(appLocale())}</div>
+        <div className="ocean-gems"><span className="ocean-gem" aria-hidden="true" />{gems.toLocaleString(appLocale())} {gems === 1 ? 'Gem' : 'Gems'}</div>
         <div className="ocean-bubble">Every journey<br />starts here</div>
         <img className="ocean-fish" src={rankArt(tier)} alt={tier.name} />
         <div className="ocean-hero-copy">

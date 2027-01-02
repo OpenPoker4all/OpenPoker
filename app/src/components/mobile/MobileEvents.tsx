@@ -6,7 +6,7 @@ import { tournamentMoney, playName } from '../../lib/tournamentMoney';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { bountyFund } from '../../lib/tournamentPrizes';
 import { eventClock, mobileEventOrder, prizeShown } from '../../lib/mobileLobby';
-import { tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, registrationOpen, tournamentFilterCount, TOURNAMENT_SEARCH_MAX, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { TournamentCategoryRail } from '../TournamentFilterBar';
 import { MobileFilterSheet } from './MobileFilterSheet';
@@ -44,6 +44,7 @@ const FORMAT_TILES: readonly { key: string; label: string; emblem: string; tone:
 
 type Props = {
   list: readonly any[];
+  registered: readonly string[];
   featured: any | null;
   heroArt?: string;
   filters: TournamentFilters;
@@ -85,9 +86,10 @@ function prizeLabel(t: any): string {
 
 const startLabel = (iso: string) => new Date(iso).toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
-function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTMLElement) => void }) {
+function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: number; onOpen: (card: HTMLElement) => void }) {
   const bounties = bountyFund(t);
   const clock = eventClock(t, now);
+  const band = buyinBandOf(t);
   const tone = bannerTone(t);
   const completed = t.status === 'completed';
   return (
@@ -98,16 +100,18 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
           <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
           <b>Completed</b>
         </> : <>
-          <b>{t.status === 'running' ? 'Running' : clock.label}</b>
+          <b>{joined ? 'Registered' : t.status === 'running' ? 'Running' : clock.label}</b>
           {t.status === 'running' ? <><strong className="me-clock-live">Live</strong><LateRegistrationClock t={t}/></> : clock.value
-            ? <><small>{clock.caption}</small><strong className={clock.value.includes('min') ? 'long' : ''}>{clock.value}</strong></>
+            ? <><small>{clock.caption}</small><strong className={clock.value.includes('h') ? 'long' : ''}>{clock.value}</strong></>
             : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}
         </>}
       </span>
       <span className={'me-title' + (tone ? ' banner banner-' + tone : '')}>{playName(t.name)}</span>
       <span className="me-info">
         <span className="me-meta me-when"><span className="sr-only">Starts: </span>{startLabel(t.start_at)}</span>
-        <span className="me-meta">Buy-in: {t.buyin === 0 ? 'Freeroll' : (t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t,t.buyin + t.fee))}</span>
+        <span className="me-meta">{band === 'qualification' ? 'By qualification' : <>
+          Buy-in: {band === 'free' ? 'Freeroll' : t.chip_economy ? cashChips(t.buyin + t.fee) : wholeMoney(t, t.buyin + t.fee)}
+        </>}</span>
         <span className="me-entrants"><NavGlyph name="people" size={16} />{fieldLabel({ entrants: t.flipEntries?.players ?? t.entrants, bots: t.bots })}</span>
         {tournamentFormatBadges(t, 2).length > 0 && (
           <span className="me-badges">
@@ -117,13 +121,14 @@ function EventRow({ t, now, onOpen }: { t: any; now: number; onOpen: (card: HTML
           </span>
         )}
       </span>
-      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b>{bounties > 0 && <small>+ {wholeMoney(t, bounties)} KO</small>}</span>
+      {t.phase_type === 'day1' && t.status !== 'cancelled' ? <span className="me-prize"><small>Advance</small><b>Top {t.day1_advance_pct || 15}%</b></span> :
+      <span className="me-prize"><small>Prize</small><b>{prizeLabel(t)}</b>{bounties > 0 && <small>+ {wholeMoney(t, bounties)} KO</small>}</span>}
     </button>
   );
 }
 
 /** Phone Events tab: hero, format tiles, search + filter toggles, category rail and countdown rows. */
-export function MobileEvents({ list, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
+export function MobileEvents({ list, registered, featured, heroArt, filters, onFilters, onReset, onOpen, emptyText }: Props) {
   const now = useNow();
   const orderedEvents = useMemo(() => mobileEventOrder(list), [list]);
   const [searchOpen, setSearchOpen] = useState(filters.search !== '');
@@ -164,8 +169,9 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
     root.addEventListener('scroll', onScroll, { passive: true });
     return () => { watcher.disconnect(); root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const isFreeOpen = (t: any) => (t.status === 'registering' || t.status === 'running') && t.phase_type !== 'final' && Number(t.buyin) === 0 && Number(t.fee || 0) === 0;
-  const promo = orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
+  const isFreeOpen = (t: any) => buyinBandOf(t) === 'free' && registrationOpen(t, now);
+  const joined = orderedEvents.find(t => registered.includes(t.id) && (t.status === 'registering' || t.status === 'running'));
+  const promo = joined ?? orderedEvents.find((t) => isFreeOpen(t) && (Number(t.gtd) > 0 || Number(t.prizePool) > 0))
     ?? orderedEvents.find(isFreeOpen);
   const activeEvents = orderedEvents.filter((t) => t.status === 'running' || t.status === 'registering');
   const completedEvents = orderedEvents.filter((t) => t.status !== 'running' && t.status !== 'registering');
@@ -174,8 +180,8 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
 
   return (
     <div className="me" ref={page}>
-      <HeroCarousel>
-        <button type="button" className="me-hero me-hero--promo" disabled={!promo} onClick={(event) => { if (!promo) return; setRevealOrigin(event.currentTarget); onOpen(promo); }}>
+      {promo && <HeroCarousel>
+        <button type="button" className="me-hero me-hero--promo" onClick={(event) => { setRevealOrigin(event.currentTarget); onOpen(promo); }}>
           <ProtectedImage className="me-hero-art" src={DAILY_FREEROLL_ART} alt="" />
           <i className="me-hero-glow" aria-hidden="true" />
           <span className="me-hero-sparks" aria-hidden="true">
@@ -184,13 +190,12 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
             ))}
           </span>
           <span className="me-hero-copy">
-            <small>Free to play</small>
-            <b>Daily Freeroll</b>
-            <strong>&amp; Rewards</strong>
-            <span>Buy-in · Freeroll</span>
+            <small>{joined ? 'Registered' : 'Free entry'}</small>
+            <b>{playName(promo.name)}</b>
+            <span>{promo.status === 'running' ? (joined ? 'Live now' : 'Late registration') : startLabel(promo.start_at)}</span>
           </span>
         </button>
-      </HeroCarousel>
+      </HeroCarousel>}
 
       <CrownSpotlight />
 
@@ -239,7 +244,7 @@ export function MobileEvents({ list, featured, heroArt, filters, onFilters, onRe
       <TournamentCategoryRail active={filters.category} only={PHONE_CHIPS} onChange={(category) => onFilters({ category })} />
 
       <div className="me-list">
-        {shownEvents.map((t) => <EventRow key={t.id} t={t} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
+        {shownEvents.map((t) => <EventRow key={t.id} t={t} joined={registered.includes(t.id)} now={now} onOpen={(card) => { setRevealOrigin(card); onOpen(t); }} />)}
         {hiddenCompleted > 0 && (
           <button type="button" className="me-more" onClick={() => setCompletedLimit((n) => n + COMPLETED_STEP)}>
             Show more completed ({hiddenCompleted} left)

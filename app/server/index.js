@@ -296,6 +296,7 @@ import { onceATurn } from './once-a-turn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5198);
+const WHEEL_PRIZES = Object.freeze([0, 500, 1000, 2500, 5000, 10000, 25000, 100000]);
 const APP_DIR = path.join(__dirname, '..');
 
 function localPort() {
@@ -2711,7 +2712,7 @@ function finalLobbyRow(t, qualifiers) {
   if (t.status !== 'registering') return t;
   const field = qualifiers ?? loadResolvedPhaseQualifiers(db, t.phase_group, t.day1_carry_mode);
   const funded = phaseFundingTotal(db, t.phase_group);
-  return { ...t, entrants: field.length, prizePool: Math.max(t.gtd || 0, funded) };
+  return { ...t, entrants: field.length, prizePool: Math.max(t.gtd || 0, funded), overlay: Math.max(0, t.gtd - funded) };
 }
 
 function tournamentPrizePool(t) {
@@ -3752,6 +3753,15 @@ function tournamentIsFull(t, room) {
   if (!room) return (t.status === 'registering' && t.entrants >= t.max_players) || realRegistrants(t.id) >= seats;
   if (t.mode === 'MYSTERY' && soldOut(t, room)) return true;
   return Math.max(room.playersRemaining(), realRegistrants(t.id)) >= seats;
+}
+
+// The registration route can make space by withdrawing sponsored entries before play.
+// Quote that capacity without changing any registrations on a list or lobby read.
+function fullForNewEntry(t, room) {
+  if (!tournamentIsFull(t, room)) return false;
+  if (!rotationEnabled || t.status !== 'registering' || !houseBotTarget(t)) return true;
+  const replaceable = db.prepare(`SELECT COUNT(*) n ${REPLACEABLE_BOT_REGS}`).get(t.id).n;
+  return realRegistrants(t.id) - replaceable >= Math.min(t.max_players, MAX_TOURNAMENT_PLAYERS);
 }
 
 /** Registrations an event holds now, bots included. */
@@ -4828,11 +4838,18 @@ const server = http.createServer(async (req, res) => {
       const lookup = ticketLookup(db, u?.id);
       const tournaments = visible.map(event => {
         const t = withBotCount(finalLobbyRow(event), bots);
-        // Final Day already has a funded pool. Its qualifier count is not a new set of buy-ins.
-        const prizePool = t.prizePool ?? tournamentPrizePool(event);
-        if (isFlipGo(t)) return { ...t, prizePool, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
-        if (isShortDeckBounty(t)) return { ...t, prizePool };
-        return { ...t, prizePool, entryTicket: entryTicket(t, lookup) };
+        const active = t.status === 'registering' || t.status === 'running';
+        // Quote the same contributions as settlement, before the guarantee tops them up.
+        // Final Day seats are carried stacks. The only funding comes from the flights.
+        const row = { ...t, prizePool: t.prizePool ?? tournamentPrizePool(event) };
+        if (active && t.gtd > 0 && !t.chip_economy && t.phase_type !== 'day1' && row.overlay == null) {
+          const funded = t.phase_type === 'final' ? t.extra_prize_pool : tournamentPrizePool({ ...event, gtd: 0 });
+          row.overlay = Math.max(0, t.gtd - (funded || 0));
+        }
+        if (isFlipGo(t)) return { ...row, flipEntries: flipEntrySummary(db, t), entry_closes_at: flipFlightClosesAt(t, 8) };
+        if (active && t.phase_type !== 'final') row.registrationFull = fullForNewEntry(t, TOURNAMENT_ROOMS.get(t.id));
+        if (!isShortDeckBounty(t)) row.entryTicket = entryTicket(t, lookup);
+        return row;
       });
       return await jsonLarge(res, 200, { tournaments, registered: regs });
     }
@@ -5012,7 +5029,7 @@ const server = http.createServer(async (req, res) => {
         : [];
       const counts = new Map(db.prepare('SELECT user_id,entry_count FROM tourney_award_entries WHERE tournament_id=? AND entry_id IS NOT NULL')
         .all(id).map(r => [r.user_id,r.entry_count]));
-      const lobby = tournamentLobby({ t, room, full: tournamentIsFull(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
+      const lobby = tournamentLobby({ t, room, full: fullForNewEntry(t, room), registrants, countryOf: (uid) => countryOf.get(uid)?.country || '' });
       let flightClock;
       if(isFlipGo(t) && !t.chip_economy && ['registering','running'].includes(t.status) && !hasLegacyFlipEntries(t.id)){
         const flights=flipFlights(db,id,null);
@@ -5039,6 +5056,8 @@ const server = http.createServer(async (req, res) => {
       const settledFrom=pkoFinished ?? (isFlipGo(t) && t.status==='completed' && !t.chip_economy ? flipFinishedLobby(db,id,uid=>rotation.isBot(uid)) : kept?.deal ? kept.players : null);
       const settledAwards=settledFrom ? settledFrom.filter(p=>p.payout>0).map(p=>({id:p.id,nick:p.nick,place:p.rank,amount:p.payout})) : null;
       if(settledAwards?.length) payouts=settledAwards.filter(p=>p.place!=null).map(({place,amount})=>({place,amount}));
+      // A qualifying flight pays no places, including before its room opens.
+      if (t.phase_type === 'day1') payouts = [];
       // Funded rotation bots stay labelled as bots in finished standings (public flip-public-rotation).
       const lobbyPlayers = (finished ? finished.map(p=>({...p,isBot:!!p.isBot||rotation.isBot(p.id),country:countryOf.get(p.id)?.country || '',
         ...(p.ticket && t.target_tournament_id ? {targetTournamentId:t.target_tournament_id} : {})})) : lobby.players).map(p=>({...p,isBot:!!p.isBot||(!!p.finished&&rotation.isBot(p.id)),entryCount:counts.get(p.id)||1,
@@ -5064,7 +5083,7 @@ const server = http.createServer(async (req, res) => {
         prizePool: listed.prizePool ?? tournamentPrizePool(t),
         payouts,
         placesPaid: payouts.length,
-        bubble: settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
+        bubble: !payouts.length || settledAwards?.length || settledLegacy || formingFlip || (Array.isArray(goAwards) && goAwards.length>0) || (flipEntries?.goQualifiers && payouts.length>=flipEntries.goQualifiers) ? null : bubblePlace(payouts),
         finalBlinds: savedGoMeta?.blinds ?? kept?.blinds ?? null,
         ...(champion ? {champion:{id:champion.id,nick:champion.nick}} : {}),
         ...(previous ? {lastResult:{...previous,players:previous.players.map(p=>({...p,isBot:p.isBot||rotation.isBot(p.id)}))}} : {}),
@@ -5989,12 +6008,16 @@ const server = http.createServer(async (req, res) => {
       const u = requireUser(req, res); if (!u) return;
       const day = new Date().toISOString().slice(0, 10);
       const already = getClaim(u.id, 'daily', day);
-      return json(res, 200, { claimed: !!already?.claimed, amount: already?.amount || 0 });
+      const spin = getClaim(u.id, 'fishbuffet', day);
+      return json(res, 200, {
+        claimed: !!already?.claimed, amount: already?.amount || 0,
+        wheel: { claimed: !!spin?.claimed, amount: spin?.amount || 0, prizes: WHEEL_PRIZES },
+      });
     }
 
     if (p === '/api/rewards/spin' && req.method === 'POST') {
       const u = requireUser(req, res); if (!u) return;
-      const prizes = [0, 500, 1000, 2500, 5000, 10000, 25000, 100000];
+      const prizes = WHEEL_PRIZES;
       // One free spin per day: an unlimited wheel was an unlimited source of chips.
       const day = new Date().toISOString().slice(0, 10);
       if (getClaim(u.id, 'fishbuffet', day)?.claimed) return json(res, 400, { error: 'You already used today\'s spin. Come back tomorrow.' });
@@ -8179,6 +8202,7 @@ function startRotationCoverage(eventId, now) {
 }
 const scheduledEvents = createSweepAttempts();
 const BOT_REGS=`FROM tourney_regs r JOIN play_rotation_bots b ON b.user_id=r.user_id WHERE r.tournament_id=?`;
+const REPLACEABLE_BOT_REGS=`${BOT_REGS} AND r.entry_id NOT LIKE 'satellite:%'`;
 const houseBots=createHouseBots({
   seats: MAX_TOURNAMENT_PLAYERS,
   counts: (id) => {
@@ -8191,7 +8215,7 @@ const houseBots=createHouseBots({
   isEntered: (id, userId) => !!db.prepare('SELECT 1 FROM tourney_regs WHERE tournament_id=? AND user_id=?').get(id, userId),
   enter: (userId, t) => registerTournamentEntry(userId, t, randomUUID(), true),
   // A seat won in a satellite is never taken back.
-  lastBots: (id, n) => db.prepare(`SELECT r.user_id ${BOT_REGS} AND r.entry_id NOT LIKE 'satellite:%' ORDER BY r.rowid DESC LIMIT ?`).all(id, n).map((r) => r.user_id),
+  lastBots: (id, n) => db.prepare(`SELECT r.user_id ${REPLACEABLE_BOT_REGS} ORDER BY r.rowid DESC LIMIT ?`).all(id, n).map((r) => r.user_id),
   withdraw: (userId, t) => refundTournamentEntry(userId, t),
 });
 /** New bot entries per scheduler sweep, so filling every event never holds up the tables. */

@@ -1,9 +1,9 @@
 // Phone lobby helpers: the game-type list and the tournament row clock. Free of React so Node can test it.
 import { freerollWithoutPool, listedPrizePool } from './tournamentPrizes.ts';
-import type { TournamentLike } from './tournamentFilters';
+import { registrationOpen, type TournamentLike } from './tournamentFilters.ts';
 
 const MINUTE_MS = 60_000;
-/** At or above this many minutes a countdown reads "145 min(s)" instead of mm:ss. */
+/** At or above this many minutes a countdown reads "2h 25m" instead of mm:ss. */
 const LONG_COUNTDOWN_MIN = 100;
 
 /** One row of the phone Poker list: a lobby tab with its icon and the perk badge it really has. */
@@ -46,18 +46,18 @@ export type EventClock = {
 function countdown(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const min = Math.floor(totalSec / 60);
-  if (min >= LONG_COUNTDOWN_MIN) return `${min} min(s)`;
+  if (min >= LONG_COUNTDOWN_MIN) return `${Math.floor(min / 60)}h ${min % 60}m`;
   return `${String(min).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
 }
 
 /** The left box of a phone tournament row: what phase it is in and how long until that phase ends. */
 export function eventClock(t: TournamentLike, nowMs: number): EventClock {
   const start = Date.parse(t.start_at);
-  if (t.status === 'registering') return { tone: 'reg', label: 'Registering', caption: 'Starts in', value: countdown(start - nowMs) };
+  if (t.status === 'registering') return { tone: 'reg', label: t.phase_type === 'final' ? 'Scheduled' : 'Registering', caption: 'Starts in', value: countdown(start - nowMs) };
   if (t.status !== 'running') return { tone: 'done', label: 'Finished', caption: '', value: '' };
   // Same late-reg rule as phaseOf in tournamentFilters.ts.
   const lateEnd = t.entry_closes_at || t.registration_closed_at || (start + (Number(t.late_reg) || 0) * MINUTE_MS);
-  if (!t.itm_closed && Number.isFinite(start) && nowMs < lateEnd) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
+  if (registrationOpen(t, nowMs)) return { tone: 'late', label: 'Late reg', caption: 'Ends in', value: countdown(lateEnd - nowMs) };
   return { tone: 'run', label: 'Running', caption: '', value: '' };
 }
 
