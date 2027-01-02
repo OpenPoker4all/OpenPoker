@@ -79,14 +79,20 @@ try {
   assert.equal(await page.$eval('.table-menu-btn',n=>getComputedStyle(n).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');
   const controls=await page.$$eval('.table-menu button',bs=>bs.map(b=>({text:b.textContent.trim(),disabled:b.disabled})));
   await writeFile(path.join(artifacts,'menu-controls.json'),JSON.stringify({controls,errors},null,2));
-  // The page leaves with the seat, so its closed connection cannot report it: the server's balance does.
+  // Check the private receipt against the server before dismissing it.
   const money=async()=>{const r=await fetch(sandbox.api+'/api/me',{headers:{authorization:`Bearer ${account.token}`}});const d=await r.json();return Number((d.user??d).balance);};
   const seatedBalance=await money();
   await menu('Leave table after this hand');
   await page.evaluate(()=>{window.menuFold=setInterval(()=>{const s=window.menuState,p=s?.players.find(p=>p.isMe);if(p&&s.actor===p.id)window.menuSocket.send(JSON.stringify({type:'action',tableId:s.id,action:'fold',amount:0,handNo:s.handNo,turnNo:s.turnNo}));},200);});
-  await page.waitForFunction(()=>location.hash==='#/',{timeout:60000});
+  await page.waitForSelector('.session-receipt', { visible: true, timeout: 60000 });
+  const amounts = await page.$$eval('.session-receipt .modal-body b', nodes =>
+    nodes.map(n => Math.round(Number(n.textContent.replace(/,/g, '')) * 100)));
   const stack=await page.evaluate(()=>window.menuStack);
   assert.ok(stack>0);
+  assert.deepEqual(amounts, [100, stack, stack - 100, seatedBalance + stack]);
+  await page.click('.session-receipt .modal-foot button');
+  await page.waitForFunction(()=>location.hash==='#/?play=1');
+  await page.waitForSelector('.mg', { visible: true });
   assert.equal(await money(),seatedBalance+stack,'leaving pays the stack back');
   await new Promise(resolve=>setTimeout(resolve,1500));
   assert.equal(await money(),seatedBalance+stack,'and pays it once');
