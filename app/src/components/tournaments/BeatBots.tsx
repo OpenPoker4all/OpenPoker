@@ -13,21 +13,22 @@ const cards = (list: number[]) =>
     </b>
   ));
 export function BeatBots() {
-  const { user } = useApp();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="bb-entry" onClick={() => setOpen(true)}>
         Beat the Bots <span>9-max · Free practice &nbsp; ›</span>
       </button>
-      {open &&
-        createPortal(
-          <Practice key={user?.id} address={user?.email || ''} close={() => setOpen(false)} />,
-          document.body,
-        )}
+      {open && <PracticePortal close={() => setOpen(false)} />}
     </>
   );
 }
+
+function PracticePortal({ close }: { close: () => void }) {
+  const { user } = useApp();
+  return createPortal(<Practice key={user?.id} address={user?.email || ''} close={close} />, document.body);
+}
+
 function Practice({ address, close }: { address: string; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [g, set] = useState<AcademyState>({});
