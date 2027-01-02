@@ -4,7 +4,7 @@ import {LateRegistrationClock} from './LateRegistrationClock';
 import React, { useMemo, useState } from 'react';
 import { usesWholePlayChips, tournamentMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
-import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, registrationFull, registrationOpen, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
+import { buyinBandOf, GAME_OPTIONS, phaseOf, PHASE_LABEL, registrationFull, registrationOpen, scheduleLabel, SPEED_OPTIONS, type TournamentFilters } from '../../lib/tournamentFilters';
 import { tournamentFormatBadges } from '../../lib/tournamentBadges';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { bountyFund, advertisedGuarantee, emptyPrizePoolText, freerollWithoutPool, listedPrizePool } from '../../lib/tournamentPrizes';
@@ -76,11 +76,22 @@ const BUYIN_BANDS: { key: TournamentFilters['buyin']; label: string }[] = [
 ];
 
 const statusText = (t: any, now: number) => {
+  const label = scheduleLabel(t, now);
+  if (label) return label;
   const phase = phaseOf(t, now);
   if (phase === 'running') return 'Running';
   if (phase === 'late') return 'Late Reg.';
   if (phase === 'completed') return 'Finished';
   return 'Starts in';
+};
+
+export const deadlineText = (t: any) => {
+  const deadline = new Date(t.entry_closes_at || t.registration_closed_at || (new Date(t.start_at).getTime() + (t.late_reg || 0) * 60000));
+  const start = new Date(t.start_at);
+  const options: Intl.DateTimeFormatOptions = deadline.toDateString() === start.toDateString()
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
+  return deadline.toLocaleString('en-GB', options);
 };
 
 /** The details view's countdown: time to the start, time left in late registration, or the state. */
@@ -90,7 +101,9 @@ function DetailPool({ t }: { t: any }) {
   return note ? <span className="tref-detail-prize-note">{note}</span> : <b>{eventMoney(t, prizePoolAmount(t))}</b>;
 }
 
-function DetailClock({ t, phase }: { t: any; phase: string }) {
+function DetailClock({ t, phase, now }: { t: any; phase: string; now: number }) {
+  const state = scheduleLabel(t, now);
+  if (state) return <div className="tref-detail-clock"><small>Status</small><b>{state}</b></div>;
   const label = phase === 'registering' ? 'Starts in' : phase === 'late' ? 'Late reg ends in' : 'Status';
   const value = phase === 'registering' ? <Countdown to={t.start_at} />
     : phase === 'late' ? <LateRegistrationClock t={t} />
@@ -115,7 +128,19 @@ type Props = {
 export function TournamentReferenceList({ list, registered, busy, filters, onChange, onReset, onLobby, onRegister, onPlay, balance, playBalance }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panel, setPanel] = useState<'filters' | 'details'>('filters');
+  // Wake at the next start instead of re-rendering every row on each countdown tick.
+  const [, wake] = useState(0);
   const now = Date.now();
+  const nextStart = list.reduce((next, t) => {
+    const start = Date.parse(t.start_at);
+    return t.status === 'registering' && start > now ? Math.min(next, start) : next;
+  }, Infinity);
+  React.useEffect(() => {
+    const delay = nextStart - Date.now();
+    if (delay > 2_147_483_647) return;
+    const timer = window.setTimeout(() => wake(n => n + 1), Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [nextStart]);
   const selected = useMemo(() => list.find((t) => t.id === selectedId) || list[0] || null, [list, selectedId]);
   const flight = selected?.phase_type === 'day1' && selected.status !== 'cancelled';
   const finalDay = selected?.phase_type === 'final';
@@ -296,7 +321,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   {!finalDay && (selected.late_reg || 0) > 45 && <span>#late-reg</span>}
                 </div>
                 <div className="tref-detail-hero">
-                  <DetailClock t={selected} phase={phaseOf(selected, now)} />
+                  <DetailClock t={selected} phase={phaseOf(selected, now)} now={now} />
                   {flight && <div className="tref-detail-prize"><small>Advance to final</small><b>Top {selected.day1_advance_pct || 15}%</b></div>}
                   {!flight && !freerollWithoutPool(selected, prizePoolAmount(selected)) && <div className="tref-detail-prize">
                     <small>Prize pool</small>
@@ -305,7 +330,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                     {advertisedGuarantee(selected) > 0 && <em>{eventMoney(selected, advertisedGuarantee(selected))} guaranteed</em>}
                   </div>}
                 </div>
-                <div className="tref-detail-status">{statusText(selected, now)} · starts {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                <div className="tref-detail-status">{statusText(selected, now)} · {new Date(selected.start_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                 <div className="tref-side-card">
                   <div className="tref-kv"><span>{finalDay ? 'Entry' : 'Buy-in'}</span><b>{finalDay ? 'By qualification' : buyinBandOf(selected) === 'free' ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
                   {!flight && !selected.chip_economy && <>
@@ -315,7 +340,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   <div className="tref-kv"><span>{finalDay ? 'Qualifiers' : 'Players'}</span><b>{fieldLabel({ entrants: selected.flipEntries?.players ?? selected.entrants, bots: selected.bots })}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{finalDay ? 'Carried from Day 1' : `${(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips`}</b></div>
                   <div className="tref-kv"><span>Blind interval</span><b>{selected.blind_speed || 0} min</b></div>
-                  {!finalDay && <div className="tref-kv"><span>{selected.ruleset === 'play_flip_go' ? 'Flight entry ends' : 'Late reg ends'}</span><b>{new Date(selected.entry_closes_at || selected.registration_closed_at || (new Date(selected.start_at).getTime() + (selected.late_reg || 0) * 60000)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b></div>}
+                  {!finalDay && (selected.late_reg > 0 || selected.entry_closes_at) && !['paused', 'cancelled'].includes(selected.status) && <div className="tref-kv"><span>{selected.ruleset === 'play_flip_go' ? 'Flight entry ends' : 'Late reg ends'}</span><b>{deadlineText(selected)}</b></div>}
                 </div>
                 <div className="tref-side-actions">
                   {entryButton}

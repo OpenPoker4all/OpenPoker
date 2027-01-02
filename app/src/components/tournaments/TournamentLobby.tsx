@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { api, type TournamentDetail } from '../../lib/api';
 import { eventPlayMoney, playMoney, playName } from '../../lib/tournamentMoney';
 import { Countdown } from '../PageShell';
-import { explainers, gameName, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
+import { explainers, gameName, laterEdition, lobbyTheme, modeName, statusLabel } from '../../lib/tournamentLobby';
 import { retainedDetail } from '../../lib/lobbyDetail';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { formatRemaining, lateRegRings } from '../../lib/lateRegRings';
@@ -102,10 +102,12 @@ function ClockRing({ t, d }: { t: any; d: TournamentDetail | null }) {
   const clock = d?.clock;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!clock) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [!!clock]);
+  }, []);
+  if (t.status === 'paused' || t.status === 'cancelled' || (t.status === 'registering' && Date.parse(t.start_at) <= now)) {
+    return <div className="tl-ring idle"><b>{statusLabel(t, d, now)}</b></div>;
+  }
   const rest = lobbyBreak(d?.breaks, t.break_len_min ?? 5, now);
   const late = Boolean(d?.lateReg.open && d.lateReg.endsAt && !clock?.pausedAt && !rest?.active);
   if (t.status==='completed') return <div className="tl-finished-award" role="group" aria-label="Tournament finished">
@@ -331,10 +333,18 @@ export function TournamentLobby(props: Props) {
   }, []);
 
   const live = d?.tournament ?? t;
+  const [, wakeAtStart] = useState(0);
+  useEffect(() => {
+    const delay = Date.parse(live.start_at) - Date.now();
+    if (live.status !== 'registering' || !(delay > 0) || delay > MAX_TIMER_MS) return;
+    const timer = window.setTimeout(() => wakeAtStart(n => n + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [live.start_at, live.status]);
   const satelliteTarget = live.mode === 'SATELLITE' && live.target_tournament_id
     ? props.all.find((x: any) => x.id === live.target_tournament_id)
     : null;
-  const ex = explainers(t, d, satelliteTarget?.name);
+  const later = laterEdition(live, satelliteTarget);
+  const ex = explainers(live, d, satelliteTarget?.name, later);
   const modeTip = t.mode === 'BOUNTY' ? ex.bounty : t.mode === 'MYSTERY' ? ex.mystery : t.mode === 'FLIP' ? ex.flip : t.mode === 'SATELLITE' ? ex.satellite : null;
   const chipEvent = Boolean(live.chip_economy || t.chip_economy);
   const financial = (amount: number) => chipEvent ? cashChips(amount) : eventPlayMoney(live, amount);
@@ -364,7 +374,7 @@ export function TournamentLobby(props: Props) {
           </div>
           <div className="tl-pool">
             {flight ? <><small>Advance to final</small><b>Top {live.day1_advance_pct || 15}%</b></>
-              : live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b></>
+              : live.mode === 'SATELLITE' && !cancelled ? <><small>Prize Pool</small><b>{formatSatelliteTicket(live.ticket, satelliteTarget?.name)}</b>{later && <small>Later edition</small>}</>
               : !freerollWithoutPool(live, pool) && <><small>Prize Pool</small>{emptyPool ? <small>{emptyPool}</small> : <b>{financial(pool)}</b>}</>}
             {bounties > 0 && <small>+ {financial(bounties)} in bounties</small>}
             <dl>
@@ -387,14 +397,14 @@ export function TournamentLobby(props: Props) {
             <Tabs label="Tournament extras" value={left} onChange={setLeft} tabs={[['rules', 'Rules'], ['satellites', 'Satellites'], ['propbet', 'Prop Bet']]} />
             <div className="tl-pane">
               {left === 'rules' && <RulesPanel t={t} />}
-              {left === 'satellites' && <SatellitesPanel t={t} all={props.all} onOpen={props.onOpen} />}
+              {left === 'satellites' && <SatellitesPanel t={live} all={props.all} onOpen={props.onOpen} />}
               {left === 'propbet' && <PropBetPanel registered={props.registered} startsAt={Date.parse(t.start_at)} onCreate={props.onPropBet} />}
             </div>
           </section>
           <section className="tl-col tl-centre">
             <Tabs label="Tournament details" value={centre} onChange={setCentre} tabs={[['info', 'Info'], ['structure', 'Structure'], ['prizes', 'Prize Pool']]} />
             <div className="tl-pane">
-              {centre === 'info' && <InfoPanel t={live} d={d} meId={props.meId} targetName={satelliteTarget?.name} />}
+              {centre === 'info' && <InfoPanel t={live} later={later} d={d} meId={props.meId} targetName={satelliteTarget?.name} />}
               {centre === 'structure' && <StructurePanel d={d} />}
               {centre === 'prizes' && <PrizePanel d={d} chipEconomy={chipEvent} targetName={satelliteTarget?.name} />}
             </div>

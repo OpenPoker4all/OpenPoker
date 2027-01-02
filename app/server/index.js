@@ -2666,10 +2666,40 @@ function closeAtMoney(room, remaining) {
   room.tournament.itm_closed = 1;
 }
 
-// A one-off final has no later run to receive a straggling flight's stacks or funds.
+function pendingHouseFlights(group) {
+  return db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND phase_group=? AND phase_type='day1'
+    AND status IN ('registering','running','paused')`).all(group).filter(isHouseEvent);
+}
+
 function waitingForFlights(t) {
-  return t.private && t.phase_type === 'final' && t.phase_group && !!db.prepare(`SELECT 1 FROM tournaments
+  if (t.phase_type !== 'final' || !t.phase_group) return false;
+  // A hosted final is a one-off. A house flight may already be advertising its next run.
+  if (t.private) return !!db.prepare(`SELECT 1 FROM tournaments
     WHERE phase_group=? AND phase_type='day1' AND status IN ('registering','running','paused') LIMIT 1`).get(t.phase_group);
+  return isHouseEvent(t) && pendingHouseFlights(t.phase_group).some(f =>
+    f.status !== 'registering' || Date.parse(f.start_at) <= Date.parse(t.start_at));
+}
+
+function pendingPhaseEntries(group) {
+  return phaseFundingTotal(db, group) > 0 || !!db.prepare(
+    'SELECT 1 FROM tournament_phase_qualifiers WHERE phase_group=? AND claimed_by IS NULL LIMIT 1').get(group);
+}
+
+// An empty flight can roll past its final. Keep the final's daily slot, but put it
+// after the last entry deadline. Once a flight is playing or has sent stacks or
+// funds, later repeats must not keep pushing the current final back.
+function alignHouseFinals() {
+  const finals = db.prepare(`SELECT * FROM tournaments WHERE enabled=1 AND status='registering'
+    AND phase_type='final' AND phase_group<>''`).all();
+  for (const t of finals) {
+    if (!isHouseEvent(t) || pendingPhaseEntries(t.phase_group)) continue;
+    const flights = pendingHouseFlights(t.phase_group);
+    if (!flights.length || flights.some(f => f.status !== 'registering')) continue;
+    const deadline = Math.max(...flights.map(f => Date.parse(f.start_at) + Math.max(0, f.late_reg) * 60_000));
+    if (Date.parse(t.start_at) <= deadline) {
+      db.prepare("UPDATE tournaments SET start_at=? WHERE id=? AND status='registering'").run(nextDailyStart(t.start_at, deadline), t.id);
+    }
+  }
 }
 
 function finalCancellationProblem(t) {
@@ -2679,9 +2709,8 @@ function finalCancellationProblem(t) {
     return t.private && ['running','paused'].includes(t.status)
       ? 'This final has started. Settle the Day 1 qualifiers and prize funds before archiving it.' : null;
   }
-  if (waitingForFlights(t)) return 'Cancel or finish its Day 1 flights before deleting the Final Day.';
-  if (phaseFundingTotal(db, t.phase_group) || db.prepare(
-    'SELECT 1 FROM tournament_phase_qualifiers WHERE phase_group=? AND claimed_by IS NULL LIMIT 1').get(t.phase_group)) {
+  if (t.private && waitingForFlights(t)) return 'Cancel or finish its Day 1 flights before deleting the Final Day.';
+  if (pendingPhaseEntries(t.phase_group)) {
     return 'This final has Day 1 qualifiers or prize funds. Keep the final open for settlement.';
   }
   return null;
@@ -3784,7 +3813,7 @@ function applyHouseEvent(t, now = Date.now()) {
     : realRegistrants(t.id);
   const action = houseEventAction(t, { now, registrants, humansSeated: 0 });
   if (action === 'start') startTournament(t);
-  else if (action === 'reschedule') rescheduleHouseEvent(t, now);
+  else if (action === 'reschedule' && !waitingForFlights(t)) rescheduleHouseEvent(t, now);
 }
 
 /** True once a real player has held an entry (refunded entries excluded). Seat-taking removes the registration row, not this. */
@@ -6722,13 +6751,13 @@ const server = http.createServer(async (req, res) => {
       const requests = db.prepare(`SELECT r.from_id AS id, u.nick, r.created_at FROM friend_requests r JOIN users u ON u.id = r.from_id WHERE r.to_id = ? AND r.status = 'pending' ORDER BY r.created_at DESC`).all(u.id);
       const dm = db.prepare('SELECT COUNT(*) AS n FROM direct_messages WHERE to_id = ? AND read_at IS NULL').get(u.id).n;
       const dmLatest = db.prepare('SELECT id, created_at FROM direct_messages WHERE to_id = ? AND read_at IS NULL ORDER BY id DESC LIMIT 1').get(u.id);
-      const upcoming = db.prepare(`SELECT t.id, t.name, t.start_at, r.created_at FROM tourney_regs r JOIN tournaments t ON t.id = r.tournament_id
-        WHERE r.user_id = ? AND t.status = 'registering' AND t.start_at > datetime('now') ORDER BY t.start_at LIMIT 5`).all(u.id);
+      const upcoming = db.prepare(`SELECT t.id, t.name, strftime('%Y-%m-%dT%H:%M:%fZ', t.start_at) AS start_at, r.created_at FROM tourney_regs r JOIN tournaments t ON t.id = r.tournament_id
+        WHERE r.user_id = ? AND t.enabled = 1 AND t.status = 'registering' AND julianday(t.start_at) > julianday('now') ORDER BY julianday(t.start_at) LIMIT 5`).all(u.id);
       const dailyClaimed = db.prepare("SELECT 1 FROM bonus_claims WHERE user_id = ? AND claim_key = ?").get(u.id, `daily:${new Date().toISOString().slice(0, 10)}`);
       const items = [];
       for (const r of requests) items.push({ key: `friend:${r.id}`, kind: 'friend', icon: '👥', title: `${r.nick} sent a friend request`, body: 'Open Friends to accept or decline.', link: '/my-page?tab=friends', created_at: r.created_at });
       if (dm > 0) items.push({ key: `dm:${dmLatest?.id || 0}`, kind: 'dm', icon: '💬', title: `${dm} unread direct message${dm === 1 ? '' : 's'}`, body: 'Open Messages to reply.', link: '/my-page?tab=messages', created_at: dmLatest?.created_at });
-      for (const t of upcoming) items.push({ key: `tournament:${t.id}`, kind: 'tournament', icon: '🏆', title: t.name, body: `Starts ${new Date(t.start_at).toLocaleString('en-GB')}`, link: `/tournaments?id=${encodeURIComponent(t.id)}`, created_at: t.created_at });
+      for (const t of upcoming) items.push({ key: `tournament:${t.id}`, kind: 'tournament', icon: '🏆', title: t.name, start_at: t.start_at, body: `Starts ${t.start_at.slice(0, 16).replace('T', ' ')} UTC`, link: `/tournaments?id=${encodeURIComponent(t.id)}`, created_at: t.created_at });
       const prizes = db.prepare(`SELECT id, amount, memo, created_at FROM transactions
         WHERE user_id = ? AND kind = 'daily_leaderboard' AND created_at >= datetime('now', ?) ORDER BY id DESC LIMIT 10`).all(u.id, `-${NOTICE_DAYS} days`);
       for (const row of prizes) items.push(prizeNoticeItem(row));
@@ -8318,6 +8347,7 @@ setInterval(() => {
       });
     }
     repairStuckHouseEvents();
+    alignHouseFinals();
     for (const seat of retrySatelliteSeats()) console.log('satellite seat retried', seat.sourceTournamentId, seat.userId, seat.status);
     // A finished event whose tables are all gone no longer needs its room.
     for (const [id, room] of TOURNAMENT_ROOMS) {
@@ -8425,6 +8455,7 @@ function restoreRunningTournamentRooms() {
         if (publicCash(row)) getLiveTable(row.id);
       }
     }
+    alignHouseFinals();
     if (restored) console.log(`tournament rooms restored: ${restored}`);
   } catch (err) { console.error('tournament boot restore', err); }
 }

@@ -185,6 +185,14 @@ export function registrationOpen(t: TournamentLike, nowMs: number): boolean {
   return nowMs < closes;
 }
 
+/** These states have no start countdown, even if the last published date is in the future. */
+export function scheduleLabel(t: Pick<TournamentLike, 'status' | 'start_at'>, now: number): string | null {
+  if (t.status === 'cancelled') return 'Cancelled';
+  if (t.status === 'paused') return 'Paused';
+  if (t.status === 'registering' && Date.parse(t.start_at) <= now) return 'Starting';
+  return null;
+}
+
 export function phaseOf(t: TournamentLike, nowMs: number): Phase {
   if (t.status === 'registering') return 'registering';
   if (t.status !== 'running') return 'completed';

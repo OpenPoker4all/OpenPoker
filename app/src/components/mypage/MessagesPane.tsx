@@ -1,4 +1,4 @@
-import { serverDate } from '../../lib/serverTime';
+import { noticeBody, serverDate } from '../../lib/serverTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
@@ -69,9 +69,11 @@ export function MessagesPane() {
 
       <div className="msgs-list">
         {slice.map((item) => (
-          <button key={item.key} type="button" className={'msgs-row' + (item.read ? ' read' : '')} onClick={() => open(item)} title={item.body}>
+          <button key={item.key} type="button" className={'msgs-row' + (item.read ? ' read' : '')} onClick={() => open(item)} title={noticeBody(item)}>
             <span className="msgs-ico" aria-hidden="true">{item.icon || '✉'}</span>
-            <span className="msgs-title">{item.title}</span>
+            <span className="msgs-title">{item.title}
+              {item.kind === 'tournament' && <><br /><small>{noticeBody(item)}</small></>}
+            </span>
             <span className="msgs-date">{fmtDate(item.created_at)}</span>
           </button>
         ))}

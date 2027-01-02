@@ -22,3 +22,8 @@ export const localDay = (value: string | null | undefined) => localMinute(value)
 export const localShort = (value: string | null | undefined) => localMinute(value).slice(5);
 /** "01:39" on this device. */
 export const localClock = (value: string | null | undefined) => localMinute(value).slice(11);
+
+/** Format the event start, independent of when the notification was created. */
+export function noticeBody(item: { kind: string; start_at?: string; body: string }): string {
+  return item.kind === 'tournament' && serverDate(item.start_at) ? `Starts ${localMinute(item.start_at)}` : item.body;
+}
