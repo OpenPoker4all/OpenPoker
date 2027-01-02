@@ -4355,7 +4355,8 @@ const server = http.createServer(async (req, res) => {
       const rawBody = await readRawBody(req);
       const timestamp = req.headers['x-nervixpay-timestamp'] || req.headers['x-webhook-timestamp'] || '';
       const signature = req.headers['x-nervixpay-signature'] || req.headers['x-webhook-signature'] || '';
-      return json(res, 200, marketplaceAutomation.handleSignedWebhook({ rawBody, timestamp: String(timestamp), signature: String(signature) }));
+      return json(res, 200, marketplaceAutomation.handleSignedWebhook({ rawBody, timestamp: String(timestamp), signature: String(signature),
+        event: req.headers['x-nervixpay-event'], delivery: req.headers['x-nervixpay-delivery'] }));
     }
     if (p === '/api/plugins/slots') {
       if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });

@@ -5,6 +5,7 @@ import { CHECKOUT_NETWORK, CHECKOUT_TOKEN } from './checkout-asset.js';
 import { createClubEntryProvider, verifyClubEntryPayment } from './club-entry-provider.js';
 import { marketplaceCommissionCents, verifyMarketplaceWebhook } from './marketplace-commerce.js';
 import { findPayments } from './nervixpay-payment-search.js';
+import { verifyNervixPaySignature } from './nervixpay-signature.js';
 import { recordUnmatchedPayment } from './marketplace-unmatched-payments.js';
 
 const NERVIXPAY_ORIGIN = 'https://nervixpay.live';
@@ -190,22 +191,25 @@ export function createMarketplaceAutomation({
 
   // The merchant may already use its single webhook for another project.
   // Read only bound Creator orders and keep late receipts in the ledger's review flow.
-  let closedCheckedAt = -Infinity;
-  async function reconcileCreatorPayments() {
+  let allCheckedAt = -Infinity;
+  async function reconcileCreatorPayments({ allOrders = false } = {}) {
     const activeReceiptMerchant = currentReceiptMerchant();
     if (!activeReceiptMerchant) return 0;
-    const orders = db.prepare(`SELECT o.price_cents, o.status AS order_status, o.created_at AS ordered_at, p.owner_user_id, b.*
+    // A payment page can still be paid long after its order ended, so every order is compared with the recent list now and then.
+    const everyOrder = allOrders || now() - allCheckedAt >= CLOSED_ORDERS_EVERY_MS, dayAgo = new Date(now()-86400000).toISOString();
+    const orders = db.prepare(`SELECT o.price_cents, o.status AS order_status, o.created_at AS ordered_at, o.expires_at, p.owner_user_id, b.*
       FROM marketplace_orders o JOIN marketplace_payment_bindings b ON b.order_id=o.id
       JOIN marketplace_publishers p ON p.id=o.publisher_id
       WHERE b.provider='nervixpay' AND b.merchant_id=? AND p.nervixpay_merchant_id=b.merchant_id
-        AND o.product_id LIKE 'contrib-%' AND o.status IN ('awaiting_payment','expired','cancelled','paid','payment_review')
-        AND o.expires_at>?`).all(activeReceiptMerchant,new Date(now()-86400000).toISOString());
+        AND o.product_id LIKE 'contrib-%' AND o.status IN ('awaiting_payment','expired','cancelled','paid','payment_review','refunded')
+        AND (? OR o.expires_at>?)`).all(activeReceiptMerchant,Number(everyOrder),dayAgo);
     if (!orders.length) return 0;
     // Closed orders can only be paid twice. They wait for the recent list and never use up a lookup of an open order.
-    const closed = row => ['paid','payment_review'].includes(row.order_status);
-    const open = orders.filter(row => !closed(row));
-    if (!open.length && now() - closedCheckedAt < CLOSED_ORDERS_EVERY_MS) return 0;
-    closedCheckedAt = now();
+    const closed = row => ['paid','payment_review','refunded'].includes(row.order_status);
+    const longEnded = row => row.expires_at <= dayAgo;
+    const open = orders.filter(row => !closed(row) && !longEnded(row));
+    if (!open.length && !everyOrder) return 0;
+    if (everyOrder) allCheckedAt = now();
     const owners = new Set(orders.map(row => row.owner_user_id));
     const connection = Array.from(owners, id => resolvePublisherConnection(id))
       .find(conn => conn?.token && conn.merchantId === activeReceiptMerchant);
@@ -219,12 +223,14 @@ export function createMarketplaceAutomation({
         || typeof payment.id !== 'string' || !UUID_RE.test(payment.id)
         || Date.parse(payment.paidAt) < Date.parse(row.ordered_at) || Date.parse(payment.paidAt) > now()) continue;
       // Test payments and payments without final evidence are not money that arrived.
-      const unmatched = () => { if (payment.test === false && payment.recipientWallet) recordUnmatchedPayment({db,orderId:row.order_id,payment,actor:'nervixpay-receipt',now}); };
+      const unmatched = problem => { if (payment.test === false && payment.recipientWallet) recordUnmatchedPayment({db,orderId:row.order_id,payment,problem,actor:'nervixpay-receipt',now}); };
       if (closed(row)) { unmatched(); continue; }
       try {
         verifyClubEntryPayment({id:row.order_id,reference:row.order_id,paymentLinkId:row.provider_order_id,
           feeCents:row.price_cents,expectedToken:row.token,expectedNetwork:row.network},payment);
       } catch { if (row.price_cents <= VERIFIED_UP_TO_CENTS) unmatched(); continue; }
+      // Paid in time but first seen more than a day after the order ended: an administrator decides.
+      if (longEnded(row) && Date.parse(payment.paidAt) <= Date.parse(row.expires_at)) { unmatched('seen_late'); continue; }
       const result = commerce.settleOrder({providerOrderId:row.provider_order_id,paymentId:payment.id,
         transactionId:payment.transactionId,merchantId:activeReceiptMerchant,network:row.network,token:row.token,
         amountBaseUnits:row.amount_base_units,paidAt:payment.paidAt,actor:'nervixpay-receipt'});
@@ -236,13 +242,12 @@ export function createMarketplaceAutomation({
 
   // Untrusted link id selects a candidate key only. Authenticate the original bytes
   // before processing any fields. A merchant cannot sign operator credit events.
-  function merchantPayment(rawBody, header) {
+  function merchantPayment(rawBody, header, signed) {
     let event;
     try { event = JSON.parse(rawBody.toString()); } catch { fail('Malformed payment event.'); }
-    const match = /^t=(\d{1,13}),v1=([a-f0-9]{64})$/i.exec(header);
     const binding = typeof event?.paymentLinkId === 'string' && UUID_RE.test(event.paymentLinkId)
       && db.prepare("SELECT * FROM marketplace_payment_bindings WHERE provider='nervixpay' AND provider_order_id=?").get(event.paymentLinkId);
-    if (!match || !binding || !verifyMarketplaceWebhook({rawBody,timestamp:match[1],signature:match[2],
+    if (!binding || !verifyNervixPaySignature({rawBody,header,...signed,
       secret:merchantWebhookSecret(binding.merchant_id),now:now()})) fail('Invalid payment signature.',401);
     if (event.event !== 'payment.paid' || event.test !== false || typeof event.orderId !== 'string'
       || !UUID_RE.test(event.orderId) || typeof event.transactionId !== 'string' || !event.transactionId.trim()
@@ -269,8 +274,9 @@ export function createMarketplaceAutomation({
   }
 
   /** Process a signed NervixPay webhook atomically and idempotently. */
-  function handleSignedWebhook({ rawBody, timestamp, signature }) {
-    if (typeof signature === 'string' && signature.startsWith('t=')) return merchantPayment(rawBody,signature);
+  function handleSignedWebhook({ rawBody, timestamp, signature, event, delivery }) {
+    // The operator's own notices carry a bare signature; NervixPay's names each part.
+    if (typeof signature === 'string' && signature.includes('=')) return merchantPayment(rawBody,signature,{event,delivery});
     const secret = webhookSecret();
     if (!secret) fail('Marketplace webhook secret is not configured.', 503, 'webhook_unconfigured');
     const valid = verifyMarketplaceWebhook({ rawBody, timestamp, signature, secret, now: now() });

@@ -13,6 +13,7 @@
 - [Contributing](../CONTRIBUTING.md) and the [open-source guide](OPENPOKER-OPENSOURCE.md)
 - [CLI](CLI.md) and [Play Money sandbox](CONTRIBUTOR_SANDBOX.md)
 - [Development and approval workflow](DEVELOPMENT-WORKFLOW.md) and [CI](CI.md)
+- [Testing NervixPay payments](PAYMENT-TESTING.md) without an account or money
 - [Licensing](LICENSING.md), [CLA](CLA.md) and [names](NAMING.md)
 
 ## Understand the software
