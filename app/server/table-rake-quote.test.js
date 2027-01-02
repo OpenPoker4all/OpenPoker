@@ -116,7 +116,7 @@ test('the table sends the quote with every seat request, and shows only a curren
   assert.match(page, /const sitIn = \(\) => \{\s*send\(\{ type: 'join_table'[^;]*\.\.\.seatTerms\(\) \}\);/, 'the bottom-bar seat carries the terms');
   assert.match(page, /onBuyIn=\{\(amount\) => \{ send\(\{ type: 'join_table'[^;]*\.\.\.seatTerms\(\) \}\);/, 'the buy-in confirmation carries the terms');
   assert.match(page, /<BuyInDialog[^/]*notice=\{shownNotice\?\.text\}/);
-  assert.match(page, /: shownNotice\s*\?\s*shownNotice\.text\s*:\s*'You are observing this table/, 'the watching bar keeps the reason after the notice fades');
+  assert.match(page, /: shownNotice\s*\?\s*shownNotice\.text\s*:\s*seatsHeld \? 'The remaining seats are reserved\.' : 'You are observing this table/, 'the watching bar keeps the reason after the notice fades');
   const dialog = read('components/TakeSeat.tsx');
   assert.match(dialog, /\{notice && <p role="alert" className="buyin-notice[^"]*"[^>]*>\{notice\}<\/p>\}/);
   assert.ok(dialog.indexOf('buyin-notice') < dialog.indexOf('aria-label="Buy-in amount"'), 'the notice comes before the amount');
@@ -205,7 +205,7 @@ test('a player who queued from a Club card is held to its quote when the offered
 
 test('closing one tab keeps the queue place and its quote while another tab has the table open', { timeout: 90000 }, async () => {
   const TWO_TABS = 'rq-two-tabs';
-  const srv = await startServer();
+  const srv = await startServer({ env: { GGPOKER_DISCONNECT_GRACE_MS: '350' } });
   const sockets = [];
   const open = async (token) => {
     const sock = srv.socket(token);
@@ -258,7 +258,7 @@ test('closing one tab keeps the queue place and its quote while another tab has 
     assert.equal(await waiting(), true, 'the second tab keeps the place');
     assert.deepEqual(quoted(), { percent: 3, cap: 200 }, 'and the quote with it');
 
-    // Closing the last tab still leaves the queue, as before.
+    // Closing the last tab releases the position and quote after the reconnect grace period.
     await tabB.close();
     let still = true;
     for (let i = 0; i < 30 && still; i += 1) {
@@ -282,7 +282,7 @@ test('the server keeps a queued player\'s quote for the seat they are offered', 
   assert.match(server, /commitWaitlist\(res\.status === 'queued' && quote \? withQuote\(res\.state, tableId, userId, quote\) : res\.state\);/,
     'the place and its quote are one change, saved in one write before the player is told');
   assert.match(server, /const next = keepWaitingQuotes\(change\);/, 'a quote goes once its player stops waiting');
-  assert.match(server, /\} else if \(!hasLiveSocket\(entry, ws\.userId\)\) \{\n[^\n]*\n\s*waitlistLeave\(id, ws\.userId\);/, 'only the last tab closing leaves the queue');
+  assert.match(server, /else if \(!hasLiveSocket\(entry, ws\.userId\)\) \{[^}]*entry\.waitingDisconnects/, 'only losing the last tab starts the wait-list grace period');
   const http = readFileSync(new URL('./waitlist-http.js', import.meta.url), 'utf8');
   assert.equal((http.match(/if \(!saved\(res, \(\) => /g) || []).length, 4, 'every HTTP join and leave is answered only once saved');
   assert.match(server, /\} else if \(!hadSeat && !hasLiveSocket\(entry, ws\.userId\)\) \{\n[^\n]*\n\s*waitlistLeave\(msg\.tableId, ws\.userId\);/, 'and only the last page leaving it');

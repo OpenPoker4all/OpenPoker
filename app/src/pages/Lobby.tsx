@@ -10,7 +10,7 @@ import { AppHeader, GameTabs } from '../components/AppHeader';
 import { TitleBar } from '../components/TitleBar';
 import { Avatar } from '../components/Avatar';
 import { WaitlistSideActions } from '../components/WaitlistSideActions';
-import { waitCount } from '../lib/waitlist';
+import { waitCount, waitlistActionFor } from '../lib/waitlist';
 import { DEFAULT_TAB_FILTERS, filterTables, filtersForTab, pillsFor, FilterPrefs, readFilterPrefs, resetExtraFilters, sortTables, SortKey, TabFilters, UNAVAILABLE_TABS, withTabFilters, writeFilterPrefs, stakeMoney } from '../lib/lobbyFilters';
 import { lobbyViewFor, rememberLobbyView, type LobbyView } from '../lib/lobbyView';
 import { LobbyPills } from '../components/LobbyPills';
@@ -661,8 +661,8 @@ export function Lobby() {
                   <div
                     key={t.id}
                     className={'table-row game-' + t.game + (selected === t.id ? ' selected' : '')}
-                    onClick={() => { setSelected(t.id); if (coarsePointer()) openJoin(t); }}
-                    onDoubleClick={() => openJoin(t)}
+                    onClick={() => { setSelected(t.id); if (coarsePointer() && waitlistActionFor(t) === 'join') openJoin(t); }}
+                    onDoubleClick={() => { if (waitlistActionFor(t) === 'join') openJoin(t); }}
                   >
                     <div className="name">
                       <button className={'fav-star' + (favs.includes(t.id) ? ' on' : '')} onClick={(e) => { e.stopPropagation(); toggleFav(t.id); }} title="Favourite">★</button>

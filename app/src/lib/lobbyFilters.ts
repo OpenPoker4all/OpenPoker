@@ -1,6 +1,7 @@
 // Pure lobby filter, column and pill config (P0 slice W5a). Free of React so Node can test it.
 import type { LobbyTable } from './api';
 import { appLocale } from './appLocale.ts';
+import { availableSeats } from './waitlist.ts';
 
 /** Lobby game tab → the server `game` ids it lists. `home` lists everything. */
 export const TAB_GAMES: Readonly<Record<string, readonly string[]>> = {
@@ -220,8 +221,7 @@ function matchesPill(table: LobbyTable, tab: string, pillId: string): boolean {
   return !pill?.variants || pill.variants.includes(variantOf(table));
 }
 
-const isFull = (t: LobbyTable) => t.players >= t.seats;
-// Same rule as `waitCount` in waitlist.ts; kept local so Node can load this module without a bundler.
+const isFull = (t: LobbyTable) => availableSeats(t) <= 0;
 const hasQueue = (t: LobbyTable) => Number(t.wait) > 0;
 const canSitNow = (t: LobbyTable) => !isFull(t) && !hasQueue(t);
 
@@ -271,6 +271,7 @@ export type TableGroup = {
   readonly players: number;
   /** Real queue lengths summed across the group's table wait lists. */
   readonly wait: number;
+  readonly groupWait?: number;
   /** First table (lobby order) with a free seat; null when the whole group is full. */
   readonly firstFree: LobbyTable | null;
   /** Seat me: the fullest table that still has a free seat (most action), lobby order on ties. */
@@ -290,6 +291,7 @@ function toGroup(key: string, members: readonly LobbyTable[]): TableGroup {
     key, game: first.game, sb: first.sb, bb: first.bb, seats: first.seats, tables: members,
     players: members.reduce((n, t) => n + t.players, 0),
     wait: members.reduce((n, t) => n + (Number(t.wait) > 0 ? Math.floor(Number(t.wait)) : 0), 0),
+    groupWait: first.groupWait,
     firstFree,
     bestSeat,
     action: firstFree ? 'join' : 'joinWait',

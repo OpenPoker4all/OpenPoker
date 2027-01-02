@@ -64,6 +64,10 @@ export type LobbyTable = {
   seated?: SeatedPreview[];
   /** Players in this table's wait list (real queue length). */
   wait: number;
+  /** Group-wide wait count, when supplied by the lobby contract. */
+  groupWait?: number;
+  /** Empty seats held by another player (manual reservation or waitlist offer). */
+  heldSeats?: number;
   /** Caller's 1-based position in this table's wait list; 0 when not queued. */
   myWait?: number;
   avgPot: number;
@@ -136,7 +140,7 @@ export type SupportRequestSummary = {
   id: number; subject: string; status: 'open' | 'answered' | 'closed';
   created_at: string; answered_at: string | null; closed_at: string | null;
 };
-export type WaitlistOffer = { tableId: string; tableName: string; seat: number; deadline: number; holdMs: number };
+export type WaitlistOffer = { tableId: string; tableName: string; seat: number; deadline: number; holdMs: number; queueKey?: string };
 
 export type MyWaitlists = { queues: WaitlistQueue[]; offers: WaitlistOffer[] };
 

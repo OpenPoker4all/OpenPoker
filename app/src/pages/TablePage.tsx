@@ -1,3 +1,4 @@
+import { activeReservation } from '../lib/buyIn';
 import { finishStatus, recoveredChampion, replayedHand } from '../lib/tournamentRecovery';
 import { CrownCelebration } from '../components/CrownCelebration';
 import { SpinWheel } from '../components/SpinWheel';
@@ -93,7 +94,7 @@ import { vpipOf, withPlayedVpip } from '../game/seatVpip';
 import { waitsForPlayer } from '../game/waitingTable';
 import type { QuickFoldState } from '../game/fastFold';
 import FastFoldButton from '../components/table/FastFoldButton';
-import { BuyInDialog, TakeSeatControl, type Reservation } from '../components/TakeSeat';
+import { BuyInDialog, TakeSeatControl } from '../components/TakeSeat';
 import { NATIVE_TABLE_WIDTH, PAYOUT_EASING, PAYOUT_FADE_MS, PAYOUT_HOLD_MS, PAYOUT_STOP_PX, PAYOUT_TRANSFER_MS, payoutShares, potOffset, stopShort, type PayoutShare } from '../game/payoutMotion';
 import { finishBreakdown, finishPaid, finishPrizeText, finishRefundText, finishTitle, finishToast, freerollWithoutPool, ordinal, PayoutRow, prizeAmount, tablePrizeText } from '../lib/tournamentPrizes';
 import { FinishPrizeSplit } from '../components/table/FinishPrizeSplit';
@@ -107,7 +108,7 @@ type PlayerState = {
   seat: number; id?: string; nick?: string; country?: string; avatar?: string; stack?: number; bet?: number; totalBet?: number;
   folded?: boolean; allIn?: boolean; inHand?: boolean; addonTaken?: boolean; rebuysUsed?: number; rebuyOfferUntil?: number; pendingChips?: number; sittingOut?: boolean; isBot?: boolean; isMe?: boolean;
   reveal?: boolean; shown?: number[]; showAtEnd?: number[]; cards?: string[]; sitOutNext?: boolean; timeBankCards?: number; chessClockMs?: number; lastAction?: { action: string; amount: number } | null;
-  winAmount?: number; bounty?: number; empty?: boolean; reserved?: boolean; mine?: boolean; disconnected?: boolean; autoStraddle?: boolean; sitOutEndsAt?: number; waitForBlinds?: boolean; waitingForBigBlind?: boolean;
+  winAmount?: number; bounty?: number; empty?: boolean; reserved?: boolean; mine?: boolean; reservedUntil?: number; disconnected?: boolean; autoStraddle?: boolean; sitOutEndsAt?: number; waitForBlinds?: boolean; waitingForBigBlind?: boolean;
   leaveAfterHand?: boolean; sitOutNextBigBlind?: boolean; sitOutAll?: boolean;
   /** Own seat only: whether to be asked to run it more than once when all-in. */
   runItAsk?: boolean;
@@ -291,14 +292,16 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
   const [rakeNotice, setRakeNotice] = useState<RakeNotice | null>(null);
   const lastRakeNoticeRef = useRef('');
   const shownNotice = currentRakeNotice(rakeNotice, state);
+  const seatsHeld = !offerLive && state?.players.some(p => p.empty && p.reserved && !p.mine)
+    && !state.players.some(p => p.isBot || (p.empty && (!p.reserved || p.mine)));
   const waitBannerText = offerLive && offerHere ? (
     <><b>Seat available.</b> Seat {offerHere.seat + 1} is held for you{' '}
       <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums' }}>· {formatCountdown(offerSeconds)}</span></>
   ) : myTableQueue
     ? `You are ${queuePositionLabel(myTableQueue)} on the waiting list. We will hold the next open seat for you.`
-    : shownNotice ? shownNotice.text : 'You are observing this table. Take a seat to join the action.';
+    : shownNotice ? shownNotice.text
+    : seatsHeld ? 'The remaining seats are reserved.' : 'You are observing this table. Take a seat to join the action.';
   const [rebuyOpen, setRebuyOpen] = useState(false);
-  const [reservation, setReservation] = useState<Reservation | null>(null);
   const [rebuyAmount, setRebuyAmount] = useState(0);
   const [rebuyOffer, setRebuyOffer] = useState<{ min: number; max: number; until: number } | null>(null);
   // Add Chips idempotency: a fresh key each time the dialog opens, reused by any resend.
@@ -657,9 +660,6 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           if (s.spin.payoutModel === 'pooled') window.setTimeout(() => sound.play('cheer', { volume: .7 }), 1800);
           window.setTimeout(() => setSpinShow(false), SPIN_SHOW_MS);
         }
-      } else if (msg.type === 'seat_reserved') {
-        // Native CheckTakeSeatCommand: a successful reservation opens the buy-in popup.
-        setReservation({ seat: msg.seat, until: msg.until });
       } else if (msg.type === 'joined') {
         everJoined.current = true;
         leftTable.current = false;
@@ -1662,6 +1662,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
 
   // Compare against the server's clock so a skewed local clock cannot distort the timer.
   const serverNow = now + clockOffset.current;
+  const reservation = state?.id === tableId && activeReservation(state.players, serverNow);
   // GG rebuy and add-on prompts come from the server's own state for this seat, so a refresh, a
   // second tab or a reconnect shows the same offer, and it closes when the offer ends.
   const ggReloads = state?.tournament?.reloadVia === 'tournament' && !!me && !observing && !!user;
@@ -2258,7 +2259,7 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
         <div className="action-bar spectator-actions">
           <div className="action-row">
             <div style={{ flex: 1, color: '#cfcfcf', fontSize: 13 }} role="status" aria-live="polite">{state?.tournament ? 'You are watching this tournament.' : waitBannerText}</div>
-            {!state?.tournament && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}><BrowserSurface key={myTableQueue && !offerLive ? 'gold' : 'red'} />{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
+            {!state?.tournament && !seatsHeld && <button className={'btn ' + (myTableQueue && !offerLive ? 'btn-gold' : 'btn-red')} onClick={sitIn}><BrowserSurface key={myTableQueue && !offerLive ? 'gold' : 'red'} />{offerLive ? 'Take seat' : 'Take a seat'} · {chip(state?.minBuyin)}</button>}
             <button className="btn btn-dark" onClick={stopWatching}><BrowserSurface />Stop watching</button>
           </div>
         </div>
@@ -2627,8 +2628,8 @@ export function TablePage({ tableId, minimized, onBrowse, onMove, onTurn }: { on
           notice={shownNotice?.text}
           ticketValue={state.spinTicketValue} balance={organizerChips ? state.organizerBalance : user?.balance} scale={state.tournament || organizerChips ? 1 : 100}
           min={state.minBuyin || state.bb * 20} max={state.maxBuyin || state.bb * 100} step={Math.max(chipStep, state.bb || chipStep)}
-          onCancel={() => { send({ type: 'cancel_reservation' }); setReservation(null); }}
-          onBuyIn={(amount) => { send({ type: 'join_table', buyin: amount, seat: reservation.seat, observe: false, waitForBlinds: joinWaitRef.current, ...seatTerms() }); setReservation(null); }} />
+          onCancel={() => { send({ type: 'cancel_reservation' }); }}
+          onBuyIn={(amount) => { send({ type: 'join_table', buyin: amount, seat: reservation.seat, observe: false, waitForBlinds: joinWaitRef.current, ...seatTerms() }); }} />
       )}
       {rebuyOpen && (
         <div className="modal-backdrop" onClick={() => { setRebuyOpen(false); setRebuyOffer(null); }}>

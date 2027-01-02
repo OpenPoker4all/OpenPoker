@@ -116,7 +116,7 @@ export function createWaitlistRoutes(deps) {
       return { ...q, ...target, ...(target.tableId ? { tableName: nameOf(target.tableId) } : {}) };
     });
     const offers = state.offers.filter((o) => sameUser(o.userId, u.id)).map((o) => ({
-      tableId: o.tableId, tableName: nameOf(o.tableId), seat: o.seat, deadline: o.deadline, holdMs: o.holdMs,
+      queueKey: o.queueKey, tableId: o.tableId, tableName: nameOf(o.tableId), seat: o.seat, deadline: o.deadline, holdMs: o.holdMs,
     }));
     return json(res, 200, { queues, offers });
   }

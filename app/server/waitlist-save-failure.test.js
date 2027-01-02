@@ -30,7 +30,7 @@ const setSavesFail = (dataDir, fail) => {
 };
 
 test('joining and leaving are answered only once saved; a server-side change is saved again later', { timeout: 120000 }, async () => {
-  const srv = await startServer();
+  const srv = await startServer({ env: { GGPOKER_DISCONNECT_GRACE_MS: '100' } });
   const sockets = [];
   const open = async (token) => {
     const sock = srv.socket(token);

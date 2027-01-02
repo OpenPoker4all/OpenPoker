@@ -268,6 +268,23 @@ test('synchronized break help uses the published clock, including a partial firs
   assert.doesNotMatch(help, /after every 55/);
 });
 
+test('blind help follows the advertised ante mode', async t => {
+  const vite = await lobbyModules(t);
+  const { explainers } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const event = { ...pko, ruleset: 'standard' };
+  assert.match(explainers(event, { structure: [{ ante: 0 }], breaks: {}, lateReg: {} }).blinds.body, /no antes/i);
+  assert.match(explainers(event, { structure: [{ level: 2, ante: 100 }], breaks: {}, lateReg: {} }).blinds.body, /big-blind ante/i);
+});
+
+test('AoF Step describes hand-based levels in info and help', async t => {
+  const vite = await lobbyModules(t);
+  const { explainers, infoRows } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const event = { ...pko, structure_type: 'aof_step' };
+  const detail = { structure: [{ hands: 1, minutes: 1, bb: 100, ante: 0 }], tables: [], payouts: [], breaks: {}, lateReg: {}, clock: null };
+  assert.match(explainers(event, detail).blinds.body, /rise every hand/i);
+  assert.equal(infoRows(event, detail).find(r => r.label === 'Blind Interval').value, 'Every hand');
+});
+
 test('desktop deadlines include the date only when they cross local midnight', async t => {
   const vite = await lobbyModules(t);
   const { deadlineText } = await vite.ssrLoadModule('/src/components/tournaments/TournamentReferenceList.tsx');

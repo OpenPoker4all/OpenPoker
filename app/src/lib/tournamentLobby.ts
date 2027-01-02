@@ -77,8 +77,9 @@ export const timeOf = (ms: number | string) =>
 
 /** GG synchronizes hourly breaks to the clock, independent of the start time. */
 export function synchronizedMinute(t: any): number | null {
-  if (t.payout_curve !== 'gg' || !(t.break_len_min > 0 && t.break_every_min > 0)) return null;
-  return t.break_sync_min ?? (t.break_every_min === 60 ? 55 : null);
+  const every = t.break_every_min ?? 60;
+  if (t.payout_curve !== 'gg' || (t.break_len_min ?? 5) <= 0 || every <= 0) return null;
+  return t.break_sync_min ?? (every === 60 ? 55 : null);
 }
 
 function breakCopy(t: any, next?: number | null): string {
@@ -114,15 +115,19 @@ function registrationHelp(t: any, d: TournamentDetail | null): string {
 
 export function explainers(t: any, d: TournamentDetail | null, targetName?: unknown, later = false): Record<string, Explainer> {
   const minutes = d?.structure[0]?.minutes ?? t.blind_speed;
+  const hands = Number(d?.structure[0]?.hands);
   const lastLevel = d?.structure.length ?? 100;
   const depth = startingDepth(t, d);
   const hasBreaks = d?.breaks?.nextBreakAt != null || d?.breaks?.onBreak === true;
+  const ante = d?.structure.find(row => row.ante > 0);
   const blindsBody = t.ruleset === 'play_flip_go' && !t.chip_economy
     ? 'In the Go stage, each player posts the ante shown for the level. The small blind and big blind post their blinds in addition to their own antes.'
     : [
     depth ? `Play starts ${depth} big blinds deep.` : '',
-    `Blinds follow the ${ladderName(minutes)} ladder, rising every ${minutes} minutes up to level ${lastLevel}.`,
-    'From level 2 the big blind also posts a big-blind ante (up to 1 BB) into the main pot.',
+    hands > 0 ? `Blinds rise ${hands === 1 ? 'every hand' : 'every ' + hands + ' hands'} up to level ${lastLevel}.`
+      : `Blinds follow the ${ladderName(minutes)} ladder, rising every ${minutes} minutes up to level ${lastLevel}.`,
+    ante ? `From level ${ante.level} the big blind also posts a big-blind ante (up to 1 BB) into the main pot.`
+      : d?.structure.length ? 'This event has no antes.' : '',
     hasBreaks ? breakCopy(t, d?.breaks?.nextBreakAt) : '',
   ].filter(Boolean).join(' ');
   return {
@@ -188,7 +193,12 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
   else if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });
   if (d && !finalDay) rows.push({ label: 'Late Reg.', value: lateRegistrationValue(d.lateReg, t.status, timeOf), explain: ex.lateReg });
-  if (d) rows.push({ label: 'Blind Interval', value: d.clock?.handsToNextLevel ? 'Hand-based' : flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`, explain: ex.blinds });
+  if (d) {
+    const hands = d.structure[0]?.hands;
+    const interval = hands ? (hands === 1 ? 'Every hand' : `Every ${hands} hands`)
+      : d.clock?.handsToNextLevel ? 'Hand-based' : flip ? 'Go Stage: 5 minutes' : `${d.structure[0]?.minutes ?? t.blind_speed} minutes`;
+    rows.push({ label: 'Blind Interval', value: interval, explain: ex.blinds });
+  }
   const seats = d?.tables[0]?.seats;
   if (seats) rows.push({ label: 'Table Type', value: `${seats}-max` });
   rows.push({ label: 'Min ~ Max Players', value: `${t.ruleset === 'play_short_deck_pko' ? 3 : (d?.minPlayers ?? 2)} ~ ${Number(t.max_players).toLocaleString(appLocale())}` });
@@ -233,11 +243,11 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     }
   }
   if (t.payout_curve === 'gg') {
-    if (t.break_every_min > 0 && t.break_len_min > 0) {
+    if (synchronizedMinute(t) != null || (t.break_every_min > 0 && t.break_len_min > 0)) {
       rows.push({
         label: 'Breaks',
         value: synchronizedMinute(t) != null
-          ? `${t.break_len_min} min hourly at :${String(synchronizedMinute(t)).padStart(2, '0')} UTC`
+          ? `${t.break_len_min ?? 5} min hourly at :${String(synchronizedMinute(t)).padStart(2, '0')} UTC`
           : `${t.break_len_min} min every ${t.break_every_min} min`,
       });
     }

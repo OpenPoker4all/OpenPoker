@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { WaitlistOffer } from '../lib/api';
 import { useApp } from '../lib/store';
 import {
-  formatCountdown, isOfferUrgent, OFFER_ANNOUNCE_SECONDS, OFFER_HOLD_SECONDS, offerProgress, offerSecondsLeft,
+  formatCountdown, offerTarget, isOfferUrgent, OFFER_ANNOUNCE_SECONDS, OFFER_HOLD_SECONDS, offerProgress, offerSecondsLeft,
 } from '../lib/waitlist';
 import { useWaitlist } from '../lib/waitlistState';
 
@@ -66,8 +66,9 @@ function useCountdownAnnouncement(seconds: number, tableName: string): string {
  * table's own route the table banner shows the offer instead, so this renders nothing.
  */
 export function SeatOfferModal() {
-  const { route, navigate } = useApp();
-  const { offer, dismissOffer } = useWaitlist();
+  const { route, navigate, toast } = useApp();
+  const { offer, dismissOffer, leaveQueue, refresh } = useWaitlist();
+  const [passing, setPassing] = useState(false);
   const seconds = useOfferSeconds(offer);
   const announcement = useCountdownAnnouncement(seconds, offer?.tableName || '');
   const takeRef = useRef<HTMLButtonElement>(null);
@@ -96,6 +97,16 @@ export function SeatOfferModal() {
 
   if (!offer || seconds <= 0 || routeTable === offer.tableId) return null;
 
+  const pass = async () => {
+    if (!offer.queueKey) { await refresh(); return; }
+    setPassing(true);
+    try {
+      await leaveQueue(offerTarget(offer.queueKey));
+      await refresh();
+    } catch (error) {
+      toast({ kind: 'error', title: 'Could not pass seat', body: error instanceof Error ? error.message : 'Please try again.' });
+    } finally { setPassing(false); }
+  };
   const hold = holdSecondsOf(offer);
   const take = () => {
     dismissOffer();
@@ -115,8 +126,8 @@ export function SeatOfferModal() {
   );
   const buttons = (
     <>
-      <button type="button" className="btn btn-dark" onClick={dismissOffer}>Pass</button>
-      <button ref={takeRef} type="button" className="btn btn-red" onClick={take}>Take seat</button>
+      <button type="button" className="btn btn-dark" disabled={passing} onClick={pass}>Pass</button>
+      <button ref={takeRef} type="button" className="btn btn-red" disabled={passing} onClick={take}>Take seat</button>
     </>
   );
 
