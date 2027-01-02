@@ -310,7 +310,7 @@ export function TournamentReferenceList({ list, registered, busy, filters, onCha
                   <div className="tref-kv"><span>{finalDay ? 'Entry' : 'Buy-in'}</span><b>{finalDay ? 'By qualification' : buyinBandOf(selected) === 'free' ? 'Freeroll' : eventMoney(selected, selected.buyin + selected.fee)}</b></div>
                   {!flight && !selected.chip_economy && <>
                     <div className="tref-kv"><span>Guarantee</span><b className="gold">{eventMoney(selected, advertisedGuarantee(selected))}</b></div>
-                    {selected.overlay != null && <div className="tref-kv"><span>Overlay</span><b>{eventMoney(selected, selected.overlay)}</b></div>}
+                    <div className="tref-kv"><span>Overlay</span><b>{selected.overlay == null ? '—' : eventMoney(selected, selected.overlay)}</b></div>
                   </>}
                   <div className="tref-kv"><span>{finalDay ? 'Qualifiers' : 'Players'}</span><b>{fieldLabel({ entrants: selected.flipEntries?.players ?? selected.entrants, bots: selected.bots })}</b></div>
                   <div className="tref-kv"><span>Starting stack</span><b>{finalDay ? 'Carried from Day 1' : `${(selected.starting_stack || 0).toLocaleString(appLocale())} tournament chips`}</b></div>
