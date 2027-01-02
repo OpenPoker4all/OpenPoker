@@ -62,6 +62,17 @@ try {
   assert.equal(await page.$('.ls'), null, 'a new guest can play without skipping an intro');
   await click('.login2-splash-guest');
   await page.waitForSelector('.mg-row', { visible: true });
+  const startingWallet = await balance();
+  await page.waitForSelector('.mg-now', { visible: true });
+  assert.match(await page.$eval('.mg-now', el => el.innerText), /Buy-in.*Play/);
+  await shot('0-first-game');
+  await click('.mg-watch');
+  await page.waitForFunction(() => location.hash.includes('observe=1') && document.querySelector('.seat'));
+  assert.equal(await page.$('.seat.me, .buyin-sheet'), null);
+  assert.equal(await balance(), startingWallet, 'watching does not buy a seat');
+  await page.goto(sandbox.url + '/#/?play=1');
+  await page.waitForSelector('.mg-row', { visible: true });
+  console.log('✓ Watched the suggested table without spending Play Money');
   await page.evaluate(() => [...document.querySelectorAll('.mg-row')].find((row) => /Hold'em/.test(row.textContent)).click());
   await page.waitForSelector('.ms-row .lob-seatme', { visible: true });
   await shot('1-stakes');

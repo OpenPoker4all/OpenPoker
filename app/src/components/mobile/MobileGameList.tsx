@@ -3,6 +3,7 @@ import type { LobbyTable } from '../../lib/api';
 import { gameSummaries, MOBILE_GAMES } from '../../lib/mobileLobby';
 import { menuIconSrc } from '../../lib/menuIcons';
 import { NavGlyph } from './PhoneIcons';
+import { useI18n } from '../../lib/i18n';
 import { appLocale } from '../../lib/appLocale';
 import { playUnits } from '../../lib/phoneTables';
 import { quickBuyIn, quickSeatTable } from '../../lib/quickSeat';
@@ -15,7 +16,8 @@ import { useApp } from '../../lib/store';
 
 /** Phone Poker tab: Play now, then one row per game type with live player counts; a tap opens that game's tables. */
 export function MobileGameList({ tables, onPick, onPlayNow, onChoose }: { tables: readonly LobbyTable[]; onPick: (tab: string) => void; onChoose: (table: LobbyTable) => void; onPlayNow: (table: LobbyTable) => void }) {
-  const { firstLaunch, user } = useApp();
+  const { firstLaunch, user, navigate } = useApp();
+  const { t } = useI18n();
   const [install, setInstall] = React.useState(false);
   if (install) return <InstallApp backLabel="Continue in browser" onClose={() => setInstall(false)} />;
   const quick = quickSeatTable(tables);
@@ -27,14 +29,18 @@ export function MobileGameList({ tables, onPick, onPlayNow, onChoose }: { tables
       {quick && (
         <div className="mg-entry">
           <button type="button" className="mg-now" onClick={() => onPlayNow(quick)}>
-            <span><small>Hold'em · Blinds {tableStakes(quick)}</small></span>
-            <b>{amount === null ? 'Choose buy-in' : <>Play now · {playUnits(amount, appLocale())} Play</>}</b>
+            <b>{amount === null ? 'Choose buy-in' : t('Play now')} · Hold'em</b>
+            <span><small>{amount !== null && <>{t('Buy-in')} {playUnits(amount, appLocale())} Play · </>}{t('Blinds')} {tableStakes(quick)}</small></span>
             <NavGlyph name="poker" size={30} />
           </button>
           <div className="mg-wallet">
-            <span>{amount !== null && user && <strong>{playUnits(user.balance - amount, appLocale())} Play left in wallet</strong>}Free Play Money · no cash value</span>
-            {amount !== null && <button type="button" onClick={() => onChoose(quick)}>Choose amount</button>}
+            <span>{amount !== null && user && <strong>{playUnits(user.balance - amount, appLocale())} Play left in wallet</strong>}{t('Free Play Money · no cash value')}</span>
+            {amount !== null && <button type="button" onClick={() => onChoose(quick)}>{t('Edit')} {t('Buy-in')}</button>}
           </div>
+          <button type="button" className="mg-watch" onClick={() => navigate(`/table/${quick.id}?observe=1`)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+            {t('Watch')} · {quick.name}
+          </button>
         </div>
       )}
       {MOBILE_GAMES.map((g) => (

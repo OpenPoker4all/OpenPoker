@@ -84,6 +84,7 @@
   .mg-entry .mg-now small { color: #48300b; }
   .mg-entry .mg-now b { font-size: clamp(18px,5vw,24px); }
   .mg-wallet { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 14px; color: #d6c9b3; font-size: 12px; }
+  .mg .mg-watch { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-top: 1px solid #73552a; background: transparent; color: #ffda82; font-weight: 700; overflow-wrap: anywhere; }
   .mg-wallet strong { display: block; color: #fff3d8; font-size: 14px; }
   .mg-wallet button { background: none; border: 0; color: #ffda82; min-height: 44px; font-size: 13px; font-weight: 700; }
   .ms-main .ms-stakes small { white-space: normal; overflow-wrap: anywhere; }
