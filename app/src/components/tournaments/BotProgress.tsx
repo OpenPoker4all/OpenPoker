@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { appLocale } from '../../lib/appLocale';
 import { api } from '../../lib/api';
 import type { Training } from '../../lib/academy';
 
@@ -6,6 +7,7 @@ const signed = (n: number) => (n > 0 ? '+' : '') + n.toFixed(1);
 export function BotProgress() {
   const [open, toggle] = useState(false);
   const [id, select] = useState(0);
+  const [displayed, show] = useState(0);
   const [data, set] = useState<Training | null>();
   const [filter, search] = useState('');
   const [failed, fail] = useState(false);
@@ -17,6 +19,7 @@ export function BotProgress() {
       try {
         const result = await api.beatBots({ op: 'progress', bot: id });
         if (active) {
+          show(id);
           set(result.progress);
           fail(false);
         }
@@ -32,7 +35,7 @@ export function BotProgress() {
       clearInterval(timer);
     };
   }, [open, id]);
-  const bot = data?.bots[id],
+  const bot = data?.bots[displayed],
     points = data?.history;
   const sorted = data?.bots
     .filter((b) => b.name.toLowerCase().includes(filter.trim().toLowerCase()))
@@ -51,11 +54,11 @@ export function BotProgress() {
           {data && bot && points && (
             <>
               <h2>
-                {data.bots.length} bots · {data.events.toLocaleString()} self-play tournaments
+                {data.bots.length} bots · {data.events.toLocaleString(appLocale())} self-play tournaments
               </h2>
               <p>
                 {now - data.saved > 900000 ? 'Updates delayed · ' : ''}Training snapshot{' '}
-                {new Date(data.saved).toLocaleString()}
+                {new Date(data.saved).toLocaleString(appLocale())}
               </p>
               <section aria-live="polite">
                 <strong>
@@ -87,8 +90,8 @@ export function BotProgress() {
                   />
                 </svg>
                 <div className="bb-axis">
-                  <span>{points[0].events.toLocaleString()} games</span>
-                  <span>{bot.latest.events.toLocaleString()} games</span>
+                  <span>{points[0].events.toLocaleString(appLocale())} games</span>
+                  <span>{bot.latest.events.toLocaleString(appLocale())} games</span>
                 </div>
                 <details>
                   <summary>Benchmark history</summary>
@@ -98,7 +101,8 @@ export function BotProgress() {
                       .reverse()
                       .map((p) => (
                         <div key={p.events}>
-                          {p.events.toLocaleString()} games · {signed(p.delta)} ± {p.margin.toFixed(1)} places
+                          {p.events.toLocaleString(appLocale())} games · {signed(p.delta)} ±{' '}
+                          {p.margin.toFixed(1)} places
                         </div>
                       ))}
                   </div>
@@ -125,10 +129,9 @@ export function BotProgress() {
                   <button
                     type="button"
                     key={b.id}
-                    aria-pressed={id === b.id}
+                    aria-pressed={displayed === b.id}
                     onClick={() => {
                       if (id !== b.id) {
-                        set(undefined);
                         select(b.id);
                       }
                     }}

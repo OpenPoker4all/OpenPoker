@@ -147,6 +147,8 @@ test('training snapshots refresh new games only and expose completed benchmarks 
   const game = { seats: [0, 1, 2, 3, 4, 5, 6, 7] };
   writeFileSync(file, JSON.stringify({ bots }));
   assert.equal(progress(0, file), null);
+  writeFileSync(file, JSON.stringify({ saved: 2, bots: bots.map((b) => ({ ...b, history: [] })) }));
+  assert.equal(progress(0, file), null);
   const pinned = snapshot(game, file);
   const publish = () => {
     writeFileSync(file + '.tmp', JSON.stringify(project({ saved: 2, bots })));

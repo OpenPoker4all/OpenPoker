@@ -64,7 +64,15 @@ export function checkpoint(path) {
     raw.bots.some((b, i) => b.id !== i || b.name !== expected[i].name || !b.memory)
   )
     throw Error('Invalid Academy roster');
-  const data = raw.saved ? project(raw) : raw;
+  // Operator mounts may predate benchmarks or still be measuring the first round.
+  let data = { bots: raw.bots };
+  if (raw.saved) {
+    try {
+      data = project(raw);
+    } catch {
+      // Keep practice available without publishing incomplete measurements.
+    }
+  }
   cache = { path, mtimeMs, ino, bots: data.bots, saved: data.saved };
   return cache;
 }
