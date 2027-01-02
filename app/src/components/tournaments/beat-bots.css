@@ -147,3 +147,29 @@ dialog.bb-game {
     padding: 8px;
   }
 }
+.bb-training svg {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  background: #102527;
+}
+.bb-history {
+  max-height: 230px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bb-axis,
+.bb-history button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.bb-training .bb-history button[aria-pressed='true'] {
+  border-color: #78e6ce;
+  color: #78e6ce;
+}
+.bb-training summary {
+  cursor: pointer;
+  margin-top: 12px;
+}

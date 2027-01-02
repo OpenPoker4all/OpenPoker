@@ -1,3 +1,4 @@
+import { BotProgress } from './BotProgress';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../../lib/api';
@@ -97,6 +98,7 @@ function Practice({ address, close }: { address: string; close: () => void }) {
         </button>
       </header>
       {error && <p role="alert">{error}</p>}
+      <BotProgress />
       <fieldset disabled={busy}>
         {g.ready ? (
           <>

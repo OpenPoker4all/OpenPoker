@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { readFileSync, statSync } from 'node:fs';
+import { checkpoint } from './checkpoint.js';
 import { randomInt } from 'node:crypto';
 import { setImmediate as pause } from 'node:timers/promises';
 import { roster, round, run, random } from './engine.js';
@@ -26,19 +26,11 @@ export function newGame() {
 }
 // Read a trusted, operator-mounted Academy checkpoint. Pin only the eight selected
 // policies so an update on the trainer cannot rewrite an in-progress game.
-let cache;
+
 export function snapshot(game, path = process.env.DANGG_ACADEMY_FILE) {
   if (!path) return null;
-  const { mtimeMs, size } = statSync(path);
-  if (size > 16000000) throw Error('Oversized Academy checkpoint');
-  if (!cache || cache.path !== path || cache.mtimeMs !== mtimeMs) {
-    const { bots } = JSON.parse(readFileSync(path, 'utf8'));
-    const expected = roster();
-    if (bots.length !== 100 || bots.some((b, i) => b.id !== i || b.name !== expected[i].name || !b.memory))
-      throw Error('Invalid Academy roster');
-    cache = { path, mtimeMs, bots };
-  }
-  return JSON.stringify(game.seats.map((i) => cache.bots[i].memory));
+  const { bots } = checkpoint(path);
+  return JSON.stringify(game.seats.map((i) => bots[i].memory));
 }
 export async function play(game, move, pinned = null) {
   const bots = pinned ? roster() : await (profiles ??= train());

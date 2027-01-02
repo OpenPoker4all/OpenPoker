@@ -124,3 +124,47 @@ test('unconfigured mail still permits practice and never accepts opt-in', async 
   assert.ok((await svc.handle(1, 'x', { op: 'start', emailReport: true })).error);
   assert.equal((await svc.handle(1, 'x', { op: 'start' })).seats.length, 9);
 });
+
+import { roster } from './academy/engine.js';
+import { snapshot } from './academy/game.js';
+import { project, progress } from './academy/checkpoint.js';
+import { mkdtempSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('training snapshots refresh new games only and expose completed benchmarks without policies', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'academy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'profiles.json');
+  const bots = roster();
+  const measurement = { events: 100, n: 128, baseline: 51, delta: -2, margin: 4, time: 1, private: 'hidden' };
+  for (const b of bots) {
+    b.events = 600;
+    b.memory = { key: { n: 1, mean: 0, w: [1, 2, 3, 4] } };
+    b.history = [measurement];
+  }
+  bots[0].history.push({ ...measurement, events: 600, delta: 8 });
+  const game = { seats: [0, 1, 2, 3, 4, 5, 6, 7] };
+  writeFileSync(file, JSON.stringify({ bots }));
+  assert.equal(progress(0, file), null);
+  const pinned = snapshot(game, file);
+  const publish = () => {
+    writeFileSync(file + '.tmp', JSON.stringify(project({ saved: 2, bots })));
+    renameSync(file + '.tmp', file);
+  };
+  bots[0].memory.key.n++;
+  publish();
+  assert.equal(JSON.parse(pinned)[0].key.n, 1);
+  assert.equal(JSON.parse(snapshot(game, file))[0].key.n, 2);
+  const result = progress(0, file);
+  assert.equal(result.bots.length, 100);
+  assert.equal(result.history.length, 1);
+  assert.equal(result.bots[0].latest.delta, -2);
+  assert.doesNotMatch(JSON.stringify(result), /memory|private|hidden/);
+  for (const b of bots.slice(1)) b.history.push(bots[0].history[1]);
+  publish();
+  assert.equal(progress(99, file).history.length, 2);
+  bots[99].memory.key.w[0] = NaN;
+  assert.throws(publish, /Invalid trained bot/);
+  assert.equal(progress(99, file).history.length, 2);
+});
