@@ -2485,17 +2485,18 @@ function sweepReservedLeaves(entry) {
   for (const id of pendingLeaves(table)) leaveAfterHandNow(table, id);
 }
 
-function exitReceipt(table, id, sessionId) {
+function exitReceipt(table, id, player) {
+  const sessionId = player?.sessionId;
   if (!sessionId || table.tournament || table.spin || usesOrganizerChips(table)) return null;
   const rows = db.prepare('SELECT kind, amount FROM transactions WHERE user_id = ? AND session_id = ?').all(id, sessionId);
-  return tableExitSummary(rows, db.prepare('SELECT balance FROM users WHERE id = ?').get(id)?.balance);
+  return tableExitSummary(rows, db.prepare('SELECT balance FROM users WHERE id = ?').get(id)?.balance, player.postedBlinds);
 }
 
 // opts.forfeit: a Rush fast folder whose folded hand is still running leaves it at once.
 function leaveAfterHandNow(table, id, opts = {}) {
-  const sessionId = table.seatOf(id)?.player?.sessionId;
+  const player = table.seatOf(id)?.player;
   cashOutSeat(table, id, `Left ${table.cfg.name} after the hand`, opts);
-  const exitSummary = exitReceipt(table, id, sessionId);
+  const exitSummary = exitReceipt(table, id, player);
   // Never put a wallet balance in the table's public event stream.
   for (const client of LIVE_TABLES.get(table.cfg.id)?.clients ?? []) {
     if (client.userId === id && client.readyState === 1) {
@@ -7921,9 +7922,9 @@ wss.on('connection', (ws, req) => {
             const player = table.seatOf(ws.userId).player;
             Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
           } else {
-            const sessionId = table.seatOf(ws.userId).player.sessionId;
+            const player = table.seatOf(ws.userId).player;
             cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
-            if (msg.acknowledge === true) exitSummary = exitReceipt(table, ws.userId, sessionId);
+            if (msg.acknowledge === true) exitSummary = exitReceipt(table, ws.userId, player);
           }
           notifyWaitlist(msg.tableId);
         } else if (!hadSeat && !hasLiveSocket(entry, ws.userId)) {
