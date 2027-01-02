@@ -2,7 +2,7 @@ import { localClock } from '../lib/serverTime';
 import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, chips, GAME_LABEL, LobbyTable, User } from '../lib/api';
+import { getToken, api, chips, GAME_LABEL, LobbyTable, User } from '../lib/api';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
 import { AppHeader, GameTabs } from '../components/AppHeader';
@@ -53,7 +53,11 @@ import { playMoney } from '../lib/tournamentMoney';
 import { CoreTournamentBuilder } from '../components/CoreTournamentBuilder';
 import { MAX_TOURNAMENT_PLAYERS, corePayload, defaultCoreForm, type CoreForm } from '../lib/coreTournament';
 import { appLocale } from '../lib/appLocale';
+import { FRAMED } from '../lib/framed';
 import { seatedLabel } from '../lib/seatedLabel';
+
+// A new window does not share a framed guest's session, so inside another website tables open in place.
+const tablesInNewWindow = () => !FRAMED && localStorage.getItem('ggpoker.newWindowTables') === '1';
 
 const PREVIEW_SEATS = [
   { x: 50, y: 8 }, { x: 10, y: 30 }, { x: 90, y: 30 },
@@ -378,7 +382,7 @@ export function Lobby() {
     setBuyin(amount);
     setSeat(null);
     if (!manual && !canInsureSpin(t) && localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
-      if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
+      if (tablesInNewWindow()) {
         window.open(`${location.origin}/#/table/${t.id}?buyin=${amount}`, '_blank', 'width=1200,height=961');
       } else {
         setOpeningTable(t.id);
@@ -396,7 +400,7 @@ export function Lobby() {
     navigate(`/table/${t.id}?buyin=${amount}`);
   };
 
-  const confirmJoin = (newWindow = localStorage.getItem('ggpoker.newWindowTables') === '1') => {
+  const confirmJoin = (newWindow = tablesInNewWindow()) => {
     if (!buyinTable) return;
     if (!user) { navigate('/login'); return; }
     const insured = canInsureSpin(buyinTable) && insuredSpin;
@@ -533,7 +537,7 @@ export function Lobby() {
     if (!user) { navigate('/login'); return; }
     try {
       const r = await fetch('/api/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` },
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` },
         body: JSON.stringify({ message: chatText }),
       });
       if (!r.ok) throw new Error('send failed');

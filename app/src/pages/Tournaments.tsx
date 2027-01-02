@@ -2,7 +2,7 @@ import {FlipSpectator} from '../components/tournaments/FlipSpectator';
 import {FlipTableScene} from '../components/tournaments/FlipTableScene';
 import {FlipParticipantTable} from '../components/tournaments/FlipParticipantTable';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../lib/api';
+import { getToken, api } from '../lib/api';
 import { playName, registrationAmountText, tournamentMoney, usesWholePlayChips } from '../lib/tournamentMoney';
 import { useApp } from '../lib/store';
 import { sound } from '../lib/sound';
@@ -197,7 +197,7 @@ export function Tournaments() {
 
   const pollFlip = useCallback(async (tournamentId: string, sessionId?: string) => {
     try {
-      const token = localStorage.getItem('ggpoker.token'); const q = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+      const token = getToken(); const q = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
       const r = await fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}/flip-stage${q}`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (flipOpen.current !== tournamentId) return;
       if (r.error) throw new Error(r.error); setFlipStage({ tournamentId, ...r });
@@ -210,7 +210,7 @@ export function Tournaments() {
     if (!user) { navigate('/login'); return; }
     setBusy(t.id);
     try {
-      const token = localStorage.getItem('ggpoker.token');
+      const token = getToken();
       const r = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}/play`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       if (r.flipStage) { setDetail(null); flipOpen.current=t.id; setFlipStage({ tournamentId: t.id, stage: 'loading', sessionId: r.sessionId }); await pollFlip(t.id, r.sessionId); return; }
@@ -224,7 +224,7 @@ export function Tournaments() {
   const submitFlipDiscard = async (index: number) => {
     if (!flipStage?.sessionId) return;
     try {
-      const token = localStorage.getItem('ggpoker.token'); const r = await fetch(`/api/tournaments/${encodeURIComponent(flipStage.tournamentId)}/flip-stage`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ sessionId: flipStage.sessionId, round: flipStage.round, index }) }).then((x) => x.json());
+      const token = getToken(); const r = await fetch(`/api/tournaments/${encodeURIComponent(flipStage.tournamentId)}/flip-stage`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ sessionId: flipStage.sessionId, round: flipStage.round, index }) }).then((x) => x.json());
       if (r.error) throw new Error(r.error); setFlipStage({ tournamentId: flipStage.tournamentId, ...r });
     } catch (e: any) { toast({ kind: 'error', title: 'Flip Stage', body: e.message }); }
   };
@@ -237,7 +237,7 @@ export function Tournaments() {
     if (tableId) { navigate(`/table/${tableId}?observe=1`); return; }
     setBusy(t.id);
     try {
-      const token = localStorage.getItem('ggpoker.token');
+      const token = getToken();
       const r = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}/watch`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
       if (r.error) throw new Error(r.error);
       if(r.flip){setDetail(null);setFlipWatch(t);return;}

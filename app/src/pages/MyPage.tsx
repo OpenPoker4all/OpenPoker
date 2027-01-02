@@ -5,7 +5,7 @@ import { AccountEmailPanel } from '../components/AccountEmailPanel';
 import { DEFAULT_NOTE_COLOR, noteColorHex, noteColorTitle, normalizeLabels } from '../lib/noteColors';
 import { NoteColorPicker } from '../components/NoteColorPicker';
 import { NoteLabelEditor } from '../components/NoteLabelEditor';
-import { api } from '../lib/api';
+import { getToken, api } from '../lib/api';
 import { EMPTY_DM_THREAD, toDmThread, withEarlierPage, withNewestPage, type DmThread } from '../lib/dmThread';
 import { EMPTY_DM_INBOX, toDmInboxPage, withNewestConversations, withOlderConversations, type DmInbox } from '../lib/dmInbox';
 import { clearIfUnchanged } from '../lib/drafts';
@@ -242,8 +242,8 @@ export function MyPage() {
     api.leaderboard().then((r) => setLeaders(r.leaders)).catch(() => {});
     fetch('/api/chat').then((r) => r.json()).then((d) => setMessages((d.messages || []).slice(-20))).catch(() => {});
     loadDms();
-    fetch('/api/notes', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((r) => r.json()).then((d) => { setNotes(d.notes || []); setNoteLabels(normalizeLabels(d.labels)); }).catch(() => {});
-    fetch('/api/friends', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((r) => r.json()).then((d) => setFriends(d.friends || [])).catch(() => {});
+    fetch('/api/notes', { headers: { authorization: `Bearer ${getToken()}` } }).then((r) => r.json()).then((d) => { setNotes(d.notes || []); setNoteLabels(normalizeLabels(d.labels)); }).catch(() => {});
+    fetch('/api/friends', { headers: { authorization: `Bearer ${getToken()}` } }).then((r) => r.json()).then((d) => setFriends(d.friends || [])).catch(() => {});
     loadFriendReqs();
     api.sessions().then((d) => setSessions(d.sessions || [])).catch(() => {});
   }, []);
@@ -452,7 +452,7 @@ export function MyPage() {
                 <button className="btn btn-red btn-sm" disabled={!friendNick.trim()} onClick={async () => {
                   try {
                     const result = await api.addFriend(friendNick);
-                    const r = await fetch('/api/friends', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((x) => x.json());
+                    const r = await fetch('/api/friends', { headers: { authorization: `Bearer ${getToken()}` } }).then((x) => x.json());
                     setFriends(r.friends || []); setFriendNick(''); await loadFriendReqs();
                     toast({ kind: 'success', title: result.accepted ? 'Friend request accepted' : 'Friend request sent', body: result.nick });
                   } catch { /* ignore */ }
@@ -465,7 +465,7 @@ export function MyPage() {
                 {friendReqs.incoming.map((r: any) => (
                   <div key={r.id} className="host-row">
                     <div><b translate="no">{r.nick}</b><span>wants to be friends</span></div>
-                    <button className="btn btn-gold btn-sm" onClick={async () => { await api.respondFriendRequest(r.id, 'accept'); await loadFriendReqs(); const x = await fetch('/api/friends', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((q) => q.json()); setFriends(x.friends || []); toast({ kind: 'success', title: 'Friend added', body: r.nick }); }}>Accept</button>
+                    <button className="btn btn-gold btn-sm" onClick={async () => { await api.respondFriendRequest(r.id, 'accept'); await loadFriendReqs(); const x = await fetch('/api/friends', { headers: { authorization: `Bearer ${getToken()}` } }).then((q) => q.json()); setFriends(x.friends || []); toast({ kind: 'success', title: 'Friend added', body: r.nick }); }}>Accept</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => { await api.respondFriendRequest(r.id, 'decline'); await loadFriendReqs(); }}>Decline</button>
                   </div>
                 ))}
@@ -484,7 +484,7 @@ export function MyPage() {
                   <div className="row" style={{ marginTop: 10 }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => { setTab('messages'); openDm(f); }}>Message</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      await fetch(`/api/friends/${encodeURIComponent(f.id)}`, { method: 'DELETE', headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } });
+                      await fetch(`/api/friends/${encodeURIComponent(f.id)}`, { method: 'DELETE', headers: { authorization: `Bearer ${getToken()}` } });
                       setFriends((prev) => prev.filter((x) => x.id !== f.id));
                     }}>Remove</button>
                   </div>
@@ -512,7 +512,7 @@ export function MyPage() {
                   <div className="row">
                     <button className="btn btn-ghost btn-sm" onClick={() => setNoteEdit({ ...n })}>Edit</button>
                     <button className="btn btn-ghost btn-sm" onClick={async () => {
-                      await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` }, body: JSON.stringify({ key: n.key, target: n.target, note: '' }) });
+                      await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ key: n.key, target: n.target, note: '' }) });
                       setNotes((prev) => prev.filter((x) => (x.key ?? x.target) !== (n.key ?? n.target)));
                     }}>Delete</button>
                   </div>
@@ -537,8 +537,8 @@ export function MyPage() {
                   <div className="modal-foot">
                     <button className="btn btn-dark" onClick={() => setNoteEdit(null)}>Cancel</button>
                     <button className="btn btn-red" disabled={!noteEdit.target?.trim() || !noteEdit.note?.trim()} onClick={async () => {
-                      await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` }, body: JSON.stringify({ key: noteEdit.key, target: noteEdit.target, note: noteEdit.note, color: noteEdit.color }) });
-                      const r = await fetch('/api/notes', { headers: { authorization: `Bearer ${localStorage.getItem('ggpoker.token')}` } }).then((x) => x.json());
+                      await fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ key: noteEdit.key, target: noteEdit.target, note: noteEdit.note, color: noteEdit.color }) });
+                      const r = await fetch('/api/notes', { headers: { authorization: `Bearer ${getToken()}` } }).then((x) => x.json());
                       setNotes(r.notes || []); setNoteEdit(null);
                     }}>Save</button>
                   </div>

@@ -1,5 +1,5 @@
 import { FlightClock } from './FlightClock';
-import {api} from '../../lib/api';
+import { getToken,api} from '../../lib/api';
 import {FlipTableScene} from './FlipTableScene';
 import {useEffect,useState} from 'react';
 import { appLocale } from '../../lib/appLocale';
@@ -8,7 +8,7 @@ const card=(c:string)=>c[0]+({'s':'♠','h':'♥','d':'♦','c':'♣'}[c[1]]??c[
 export function FlipSpectator({event,onClose,onGo,onChooseFlights}:{event:{id:string;name:string;session?:string;go_starts_at?:number};onClose:()=>void;onGo:()=>void;onChooseFlights:()=>void}){
  const [view,setView]=useState<any>(null),[session,setSession]=useState(event.session||''),[error,setError]=useState(''),[go,setGo]=useState(false);
  useEffect(()=>{let active=true,timer:number;const poll=async()=>{try{
-  const token=localStorage.getItem('ggpoker.token');
+  const token=getToken();
   const r=await fetch(`/api/tournaments/${encodeURIComponent(event.id)}/watch${session?'?session='+encodeURIComponent(session):''}`,{headers:{authorization:`Bearer ${token}`}}).then(r=>r.json());
   if(!active)return;if(r.error)throw Error(r.error);setError('');if(r.flip)setView(r.flip);else setGo(true);
  }catch(e){if(active)setError(e instanceof Error?e.message:'Unable to load this table');}finally{if(active)timer=window.setTimeout(poll,1000);}};void poll();return()=>{active=false;window.clearTimeout(timer);};},[event.id,session]);

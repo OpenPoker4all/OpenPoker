@@ -1,3 +1,10 @@
+## OpenPlayers inside another website
+
+- **One website you name can show OpenPlayers inside its own pages.** Visitors play there as guests. Logging in and
+  signing up open in a new tab, because the other website could steer clicks inside the frame.
+- **Operators:** off after this upgrade. `GGPOKER_EMBED_ORIGIN` names the website, and only the public address can be
+  shown, never the operator, club or creator addresses.
+
 ## Clearer top-up records
 
 - **Admin top-up forms ask for the transaction hash** next to the receipt reference, for organizer service credits and

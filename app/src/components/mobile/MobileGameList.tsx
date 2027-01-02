@@ -8,6 +8,7 @@ import { playUnits } from '../../lib/phoneTables';
 import { quickBuyIn, quickSeatTable } from '../../lib/quickSeat';
 import { tableStakes } from '../../lib/tableStakes';
 
+import { FRAMED } from '../../lib/framed';
 import { isStandalone } from '../../lib/install';
 import { InstallApp } from '../../pages/InstallApp';
 import { FirstLaunch } from '../FirstLaunch';
@@ -52,7 +53,7 @@ export function MobileGameList({ tables, onPick, onPlayNow, onChoose }: { tables
         </button>
       ))}
       {firstLaunch && <FirstLaunch />}
-      {!isStandalone() && <button className="btn btn-dark btn-block" onClick={() => setInstall(true)}>Get the app</button>}
+      {!FRAMED && !isStandalone() && <button className="btn btn-dark btn-block" onClick={() => setInstall(true)}>Get the app</button>}
     </div>
   );
 }

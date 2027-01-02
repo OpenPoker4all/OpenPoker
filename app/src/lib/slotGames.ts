@@ -1,3 +1,4 @@
+import { getToken } from './api.ts';
 export type SlotGame = {
   id: string;
   name: string;
@@ -39,7 +40,7 @@ export async function loadSlotGames(): Promise<SlotGame[]> {
 export type SlotBestToday = Readonly<Record<string, number>>;
 
 export async function loadWinners(limit = 16): Promise<{ winners: WinnerRow[]; mine: WinnerRow | null; best: SlotBestToday }> {
-  const token = (() => { try { return localStorage.getItem('ggpoker.token'); } catch { return null; } })();
+  const token = (() => { try { return getToken(); } catch { return null; } })();
   const res = await fetch(`/api/games/winners?limit=${limit}`, {
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
   });

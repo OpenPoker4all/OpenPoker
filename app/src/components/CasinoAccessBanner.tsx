@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useApp } from '../lib/store';
 import { casinoAccess, type CasinoActionKey } from '../lib/casinoAccess';
 import { accountIdentity } from '../lib/accountHub';
+import { FRAMED } from '../lib/framed';
 import { SIGN_UP_ROUTE } from '../lib/entryRoute';
 import './casino-access.css';
 
@@ -11,7 +12,7 @@ export function CasinoAccessBanner() {
   const { user, enterGuest, navigate } = useApp();
   const [busy, setBusy] = useState(false);
   const access = casinoAccess(user, accountIdentity(user));
-  if (!access.showBanner) return null;
+  if (!access.showBanner || (FRAMED && access.kind === 'guest')) return null;
 
   const run = async (key: CasinoActionKey) => {
     if (key !== 'guest') { navigate(key === 'register' ? SIGN_UP_ROUTE : '/login'); return; }

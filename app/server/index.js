@@ -59,7 +59,7 @@ import { macAppUrl } from './mac-app.js';
 import { rotationBotProfile, renameLegacyRotationBots } from './rotation-bot-profile.js';
 import { makeDeck, shuffle, cardStr } from './poker.js';
 import {
-  resolveInside, SECURITY_HEADERS, HTML_CSP, createRateLimiter,
+  resolveInside, SECURITY_HEADERS, embedOriginFor, htmlSecurityHeaders, readEmbedOrigin, createRateLimiter,
 } from './security.js';
 import { toInt, toStrictInt, cleanNick, cleanGrantReason, GRANT_REASON, parseTableConfig, parseTableId, parseGroupKey, isRushGame, ACTION_SECONDS } from './validate.js';
 import { createStoredBotLearning } from './bot-learning.js';
@@ -656,12 +656,13 @@ setTimeout(() => {
   } catch (error) { console.error('static compression warm-up failed', error.message); }
 }, 2000).unref();
 
+const EMBED_ORIGIN = readEmbedOrigin(process.env.GGPOKER_EMBED_ORIGIN);
+
 function serveFile(req, res, file) {
   const ext = path.extname(file).toLowerCase();
   const stat = fs.statSync(file);
   const headers = {
-    ...SECURITY_HEADERS,
-    ...(ext === '.html' ? { 'content-security-policy': HTML_CSP } : {}),
+    ...(ext === '.html' ? htmlSecurityHeaders(embedOriginFor(req.headers.host, process.env.GGPOKER_PUBLIC_ORIGIN, EMBED_ORIGIN)) : SECURITY_HEADERS),
     // Extensionless static files are the legal texts (LICENSE): show them, do not download them.
     'content-type': MIME[ext] || (ext === '' ? 'text/plain; charset=utf-8' : 'application/octet-stream'),
     'accept-ranges': 'bytes',
