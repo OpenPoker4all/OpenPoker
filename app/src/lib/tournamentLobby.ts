@@ -7,6 +7,7 @@ import { cashChips } from './organizer-chips-api';
 import { appLocale } from './appLocale';
 import { fieldLabel } from './fieldCount';
 import { bubbleProtectionText } from './tournamentBadges';
+import { scheduleLabel } from './tournamentFilters';
 import { lateRegistrationValue } from './lateRegistration';
 
 const financial = (t: any, amount: number) => t.chip_economy ? cashChips(amount) : eventPlayMoney(t, amount);
@@ -74,14 +75,44 @@ export const modeName = (t: any) => {
 export const timeOf = (ms: number | string) =>
   new Date(ms).toLocaleString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Mirrors breakSchedule() in tournament-clock.js: a cycle ends with its break. */
-function breakCopy(t: any): string {
-  const len = Number(t.break_len_min ?? 5);
-  const play = Number(t.break_every_min ?? 60) - len;
-  return `All tables take a ${len}-minute break after every ${play} minutes of play; the blind clock pauses during the break.`;
+/** GG synchronizes hourly breaks to the clock, independent of the start time. */
+export function synchronizedMinute(t: any): number | null {
+  if (t.payout_curve !== 'gg' || !(t.break_len_min > 0 && t.break_every_min > 0)) return null;
+  return t.break_sync_min ?? (t.break_every_min === 60 ? 55 : null);
 }
 
-export function explainers(t: any, d: TournamentDetail | null, targetName?: unknown): Record<string, Explainer> {
+function breakCopy(t: any, next?: number | null): string {
+  const len = Number(t.break_len_min ?? 5);
+  const minute = synchronizedMinute(t);
+  if (minute != null) {
+    const first = next && t.status === 'registering' ? ` The first break starts at ${timeOf(next)}.` : '';
+    return `Tables break for ${len} minutes hourly at :${String(minute).padStart(2, '0')} UTC.${first}`;
+  }
+  const play = Number(t.break_every_min ?? 60) - (t.payout_curve === 'gg' ? 0 : len);
+  return `All tables take a ${len}-minute break after every ${play} minutes of play.`;
+}
+
+// A daily house satellite can run after the currently advertised edition of its target.
+export function laterEdition(source: any, target: any): boolean {
+  return !!target && source.mode === 'SATELLITE' && source.target_tournament_id === target.id
+    && source.owner_id == null && !source.private && !source.chip_economy && !source.ruleset
+    && target.owner_id == null && !target.private && !target.chip_economy && !target.ruleset
+    && ['registering', 'running'].includes(source.status)
+    && Date.parse(target.start_at) <= Date.parse(source.start_at);
+}
+
+function registrationHelp(t: any, d: TournamentDetail | null): string {
+  const late = d?.lateReg;
+  if (!late) return 'See the tournament schedule for entry times.';
+  if (t.status === 'cancelled' || t.status === 'paused' || t.status === 'completed') return 'Registration is closed.';
+  if (late.full) return 'The tournament is full.';
+  if (late.minutes === 0) return 'Register before the start. There is no late registration.';
+  if (!late.open || !late.endsAt) return 'Registration is closed.';
+  const level = late.closesAtLevel == null ? '' : `, during level ${late.closesAtLevel}`;
+  return `You can still register until ${timeOf(late.endsAt)}${level}. Late entrants get the full starting stack.`;
+}
+
+export function explainers(t: any, d: TournamentDetail | null, targetName?: unknown, later = false): Record<string, Explainer> {
   const minutes = d?.structure[0]?.minutes ?? t.blind_speed;
   const lastLevel = d?.structure.length ?? 100;
   const depth = startingDepth(t, d);
@@ -92,7 +123,7 @@ export function explainers(t: any, d: TournamentDetail | null, targetName?: unkn
     depth ? `Play starts ${depth} big blinds deep.` : '',
     `Blinds follow the ${ladderName(minutes)} ladder, rising every ${minutes} minutes up to level ${lastLevel}.`,
     'From level 2 the big blind also posts a big-blind ante (up to 1 BB) into the main pot.',
-    hasBreaks ? breakCopy(t) : '',
+    hasBreaks ? breakCopy(t, d?.breaks?.nextBreakAt) : '',
   ].filter(Boolean).join(' ');
   return {
     bounty: {
@@ -115,13 +146,12 @@ export function explainers(t: any, d: TournamentDetail | null, targetName?: unkn
     },
     satellite: {
       title: 'Satellite',
-      body: `There are no chip prizes. The winner earns a ${formatSatelliteTicket(t.ticket, targetName)}, credited to their account.`,
+      body: later ? 'This ticket is for a later edition. The listed target starts too early for this satellite.'
+        : `There are no chip prizes. The winner earns a ${formatSatelliteTicket(t.ticket, targetName)}, credited to their account.`,
     },
     lateReg: {
       title: 'Late Registration',
-      body: d?.lateReg.endsAt
-        ? `You can still register until ${timeOf(d.lateReg.endsAt)}${d.lateReg.closesAtLevel == null ? '' : `, during level ${d.lateReg.closesAtLevel}`}. Late entrants get the full starting stack.`
-        : 'Late entrants get the full starting stack.',
+      body: registrationHelp(t, d),
     },
     blinds: {
       title: 'Blind Levels',
@@ -135,8 +165,8 @@ export function explainers(t: any, d: TournamentDetail | null, targetName?: unkn
 }
 
 /** The centre "Info" table. */
-export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknown): InfoRow[] {
-  const ex = explainers(t, d, targetName);
+export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknown, later = false): InfoRow[] {
+  const ex = explainers(t, d, targetName, later);
   const flip=t.ruleset==='play_flip_go';
   const finalDay = t.phase_type === 'final';
   const rows: InfoRow[] = [{ label: 'Game Type', value: `${gameName(t)} · ${modeName(t)}` }];
@@ -153,7 +183,7 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
   if (t.mode === 'BOUNTY') rows.push({ label: 'Starting bounty', value: financial(t, startingBounty(t)), explain: ex.bounty });
   rows.push(...pkoBountyRows(t, d, (amount) => financial(t, amount)));
   if (t.mode === 'MYSTERY') rows.push({ label: 'Mystery envelopes', value: mysteryEnvelopeValue(t, d, (amount) => financial(t, amount)), explain: ex.mystery });
-  if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: formatSatelliteTicket(t.ticket, targetName), explain: ex.satellite });
+  if (t.mode === 'SATELLITE') rows.push({ label: 'Prize', value: formatSatelliteTicket(t.ticket, targetName) + (later ? ' · Later edition' : ''), explain: ex.satellite });
   if (t.ruleset === 'play_flip_go') rows.push({ label: 'Flip stage', value: 'Every hand all-in', explain: ex.flip });
   else if (t.mode === 'FLIP') rows.push({ label: 'First Hand', value: 'Everyone all-in', explain: ex.flip });
   rows.push({ label: 'Starting Time', value: timeOf(t.start_at) });
@@ -206,8 +236,8 @@ export function infoRows(t: any, d: TournamentDetail | null, targetName?: unknow
     if (t.break_every_min > 0 && t.break_len_min > 0) {
       rows.push({
         label: 'Breaks',
-        value: t.break_sync_min != null
-          ? `${t.break_len_min} min hourly at :${String(t.break_sync_min).padStart(2, '0')}`
+        value: synchronizedMinute(t) != null
+          ? `${t.break_len_min} min hourly at :${String(synchronizedMinute(t)).padStart(2, '0')} UTC`
           : `${t.break_len_min} min every ${t.break_every_min} min`,
       });
     }
@@ -248,6 +278,8 @@ export function flightQualification(t: any): string {
 }
 
 export function statusLabel(t: any, d: TournamentDetail | null, now = Date.now()): string {
+  const label = scheduleLabel(t, now);
+  if (label) return label;
   if (t.status === 'completed') return 'Finished';
   if (t.status === 'running') return t.phase_type !== 'final' && d?.lateReg.open ? 'Late Reg.' : 'Running';
   if (t.phase_type === 'final' && Date.parse(t.start_at) > now) return 'Scheduled';

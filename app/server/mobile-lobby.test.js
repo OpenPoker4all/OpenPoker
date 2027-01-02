@@ -32,6 +32,14 @@ test('a finished event says so', () => {
   assert.equal(eventClock(event({ status: 'completed' }), NOW).label, 'Finished');
 });
 
+test('cancelled, paused and delayed events retain their own labels without a countdown', () => {
+  assert.equal(eventClock(event({ status: 'cancelled' }), NOW).label, 'Cancelled');
+  assert.equal(eventClock(event({ status: 'paused' }), NOW).label, 'Paused');
+  assert.deepEqual(eventClock(event({ start_at: at(-1) }), NOW), {
+    tone: 'reg', label: 'Starting', caption: '', value: '',
+  });
+});
+
 test('game summaries total seated players per game type (capture-gated formats have no row)', () => {
   const tables = [
     { id: 'a', game: 'holdem', players: 4 }, { id: 'b', game: 'holdem', players: 2 },

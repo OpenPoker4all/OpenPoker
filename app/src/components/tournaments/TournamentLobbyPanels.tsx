@@ -6,7 +6,7 @@ import { cashChips } from '../../lib/organizer-chips-api';
 import { seatFlag } from '../../lib/seatFlag';
 import { gameRules } from '../../lib/gameRules';
 import { bountyEntryRule } from '../../lib/pkoLobby';
-import { bigBlinds, flightQualification, flightRules, infoRows, timeOf, type Explainer } from '../../lib/tournamentLobby';
+import { bigBlinds, flightQualification, flightRules, infoRows, laterEdition, synchronizedMinute, timeOf, type Explainer } from '../../lib/tournamentLobby';
 import { appLocale } from '../../lib/appLocale';
 
 /** ⓘ button that opens a short explainer pop-up. */
@@ -54,12 +54,12 @@ function LastResult({ t, d, meId, targetName }: { t: any; d: TournamentDetail | 
   );
 }
 
-export function InfoPanel({ t, d, meId, targetName }: { t: any; d: TournamentDetail | null; meId?: number; targetName?: string }) {
+export function InfoPanel({ t, d, meId, targetName, later }: { later?: boolean; t: any; d: TournamentDetail | null; meId?: number; targetName?: string }) {
   return (<>
     <LastResult t={t} d={d} meId={meId} targetName={targetName} />
     <table className="tl-info">
       <tbody>
-        {infoRows(t, d, targetName).map((r) => (
+        {infoRows(t, d, targetName, later).map((r) => (
           <tr key={r.label}><th>{r.label}{r.explain && <InfoTip explain={r.explain} />}</th><td>{r.value}</td></tr>
         ))}
       </tbody>
@@ -74,21 +74,24 @@ export function StructurePanel({ d }: { d: TournamentDetail | null }) {
   const rebuyEnd = Number(t.rebuy_until_level) || 0;
   const breakEvery = Number(t.break_every_min) || 0;
   const breakLen = Number(t.break_len_min) || 0;
+  const sync = synchronizedMinute(t);
+  const lateLevel = d.lateReg.minutes === 0 ? null : d.lateReg.closesAtLevel;
   let elapsedMin = 0;
   return (
     <table className="tl-grid">
+      {sync != null && <caption>{breakLen}-minute breaks hourly at :{String(sync).padStart(2, '0')} UTC{rebuyEnd > 0 && Number(t.addon_chips) > 0 && ' · Add-on at the add-on break'}</caption>}
       <thead><tr><th>Level</th><th>Blinds</th><th>Ante</th><th>Duration</th></tr></thead>
       <tbody>
         {d.structure.map((l) => {
           elapsedMin += l.minutes || 0;
-          const showBreakAfter = breakEvery > 0 && breakLen > 0 && elapsedMin >= breakEvery;
+          const showBreakAfter = sync == null && breakEvery > 0 && breakLen > 0 && elapsedMin >= breakEvery;
           if (showBreakAfter) elapsedMin = 0;
           return (
             <Fragment key={l.level}>
-              <tr className={l.level === current ? 'on' : l.level === d.lateReg.closesAtLevel ? 'late' : ''}>
+              <tr className={l.level === current ? 'on' : l.level === lateLevel ? 'late' : ''}>
                 <td>
                   {l.level}
-                  {l.level === d.lateReg.closesAtLevel && <small> late reg ends</small>}
+                  {l.level === lateLevel && <small> late reg ends</small>}
                   {rebuyEnd > 0 && l.level === rebuyEnd && <small> rebuy ends</small>}
                 </td>
                 <td>{l.sb.toLocaleString(appLocale())} / {l.bb.toLocaleString(appLocale())}</td>
@@ -288,11 +291,12 @@ export function SatellitesPanel({ t, all, onOpen }: { t: any; all: readonly any[
   const name = String(t.name || '').toLowerCase();
   const boundFeeders = all.filter((s) => s.mode === 'SATELLITE' && s.id !== t.id && s.target_tournament_id === t.id);
   const legacyFeeders = all.filter((s) => s.mode === 'SATELLITE' && s.id !== t.id && !s.target_tournament_id && s.ticket && name.includes(String(s.ticket).toLowerCase()));
-  const feeders = [...boundFeeders, ...legacyFeeders];
+  const feeders = [...boundFeeders, ...legacyFeeders].filter(s => !laterEdition(s, t));
   if (t.mode === 'SATELLITE') {
     const targetStack = playTargetStack(t);
     const target = t.target_tournament_id ? all.find((s) => s.id === t.target_tournament_id) : null;
     const ticketLabel = formatSatelliteTicket(t.ticket, target?.name);
+    if (laterEdition(t, target)) return <p className="tl-empty">{ticketLabel} · For a later edition. The listed target starts before this satellite can award a seat.</p>;
     return (
       <div className="tl-empty">
         <p>{targetStack !== null ? `Reach ${targetStack.toLocaleString(appLocale())} tournament chips to earn a ${ticketLabel}.` : `Satellite prize: ${ticketLabel}.`}</p>

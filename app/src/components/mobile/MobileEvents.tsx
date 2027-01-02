@@ -100,7 +100,7 @@ function EventRow({ t, now, joined, onOpen }: { t: any; joined: boolean; now: nu
           <img src="/assets/ui/emblems/emblem-trophy.webp" alt="" />
           <b>Completed</b>
         </> : <>
-          <b>{joined ? 'Registered' : t.status === 'running' ? 'Running' : clock.label}</b>
+          <b>{joined && (clock.value || t.status === 'running') ? 'Registered' : t.status === 'running' ? 'Running' : clock.label}</b>
           {t.status === 'running' ? <><strong className="me-clock-live">Live</strong><LateRegistrationClock t={t}/></> : clock.value
             ? <><small>{clock.caption}</small><strong className={clock.value.includes('h') ? 'long' : ''}>{clock.value}</strong></>
             : <strong className="me-clock-idle">{clock.tone === 'run' ? 'Live' : '—'}</strong>}

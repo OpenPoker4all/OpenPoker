@@ -1,6 +1,6 @@
 // Phone lobby helpers: the game-type list and the tournament row clock. Free of React so Node can test it.
 import { freerollWithoutPool, listedPrizePool } from './tournamentPrizes.ts';
-import { registrationOpen, type TournamentLike } from './tournamentFilters.ts';
+import { registrationOpen, scheduleLabel, type TournamentLike } from './tournamentFilters.ts';
 
 const MINUTE_MS = 60_000;
 /** At or above this many minutes a countdown reads "2h 25m" instead of mm:ss. */
@@ -53,6 +53,8 @@ function countdown(ms: number): string {
 /** The left box of a phone tournament row: what phase it is in and how long until that phase ends. */
 export function eventClock(t: TournamentLike, nowMs: number): EventClock {
   const start = Date.parse(t.start_at);
+  const label = scheduleLabel(t, nowMs);
+  if (label) return { tone: t.status === 'registering' ? 'reg' : 'done', label, caption: '', value: '' };
   if (t.status === 'registering') return { tone: 'reg', label: t.phase_type === 'final' ? 'Scheduled' : 'Registering', caption: 'Starts in', value: countdown(start - nowMs) };
   if (t.status !== 'running') return { tone: 'done', label: 'Finished', caption: '', value: '' };
   // Same late-reg rule as phaseOf in tournamentFilters.ts.

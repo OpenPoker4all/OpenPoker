@@ -1,3 +1,4 @@
+import { noticeBody } from '../lib/serverTime';
 import { localClock } from '../lib/serverTime';
 import { buyInBalance } from '../lib/buyIn';
 import { canInsureSpin, spinChips, spinEntryIntent } from '../lib/spinEntry';
@@ -753,7 +754,7 @@ export function Lobby() {
                   <span style={{ fontSize: 20 }}>{n.icon}</span>
                   <div style={{ flex: 1 }}>
                     <b style={{ color: '#eee', fontSize: 13 }}>{n.title}</b>
-                    <div className="muted small">{n.body}</div>
+                    <div className="muted small">{noticeBody(n)}</div>
                   </div>
                   <span className="muted">›</span>
                 </div>

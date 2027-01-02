@@ -210,3 +210,69 @@ test('the full lobby renders qualification, seat capacity and cancellation eligi
     assert.doesNotMatch(html, /1st|place paid|Prizes go to the last/);
   }
 });
+
+test('lobby distinguishes cancelled, paused and delayed starts', async t => {
+  const vite = await lobbyModules(t);
+  const { statusLabel } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const now = Date.parse('2026-12-04T12:00:00Z');
+  const base = { status: 'registering', phase_type: 'day1', start_at: '2026-12-04T11:59:40Z' };
+  assert.equal(statusLabel({ ...base, status: 'cancelled' }, null, now), 'Cancelled');
+  assert.equal(statusLabel({ ...base, status: 'paused' }, null, now), 'Paused');
+  assert.equal(statusLabel(base, null, now), 'Starting');
+});
+
+test('satellites for a later edition do not advertise the earlier target or appear as its feeders', async t => {
+  const vite = await lobbyModules(t);
+  const { SatellitesPanel } = await vite.ssrLoadModule('/src/components/tournaments/TournamentLobbyPanels.tsx');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const target = { id: 't9', name: 'Sunday Major', status: 'registering', start_at: '2027-01-02T15:27:00Z' };
+  const sat = { id: 'sat-mid', name: 'Step', mode: 'SATELLITE', status: 'registering',
+    ticket: 'Sunday Major', target_tournament_id: target.id, start_at: '2027-01-03T01:27:00Z' };
+  const panel = event => renderToStaticMarkup(createElement(SatellitesPanel, { t: event, all: [sat, target] }));
+  assert.match(panel(sat), /later edition/i);
+  assert.doesNotMatch(panel(sat), /Open target/);
+  assert.doesNotMatch(panel(target), /Step/);
+  target.start_at = sat.start_at;
+  assert.match(panel(sat), /later edition/i);
+  target.start_at = '2027-01-03T15:27:00Z';
+  assert.match(panel(sat), /Open target: Sunday Major/);
+  assert.match(panel(target), /Step/);
+});
+
+test('registration help respects closed, full, zero-minute and open windows', async t => {
+  const vite = await lobbyModules(t);
+  const { infoRows } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const event = { ...pko, mode: 'STANDARD', status: 'registering' };
+  const lateReg = { minutes: 30, open: true, endsAt: Date.now() + 1800000, closesAtLevel: 4, full: false };
+  const late = (patch, status = 'registering') => infoRows({ ...event, status },
+    { structure: [], tables: [], payouts: [], lateReg: { ...lateReg, ...patch } }).find(r => r.label === 'Late Reg.');
+  assert.match(late({}).explain.body, /still register until/);
+  assert.match(late({ open: false }, 'running').explain.body, /closed/i);
+  assert.match(late({ open: false, full: true }).explain.body, /full/i);
+  assert.equal(late({ minutes: 0 }).value, 'None');
+  assert.match(late({ minutes: 0 }).explain.body, /before the start/i);
+  assert.doesNotMatch(late({ minutes: 0 }).explain.body, /level 4/i);
+});
+
+test('synchronized break help uses the published clock, including a partial first hour', async t => {
+  const vite = await lobbyModules(t);
+  const { explainers, timeOf } = await vite.ssrLoadModule('/src/lib/tournamentLobby.ts');
+  const start = Date.parse('2027-01-02T05:25:00Z');
+  const event = { ...pko, start_at: new Date(start).toISOString(), status: 'registering',
+    break_every_min: 60, break_len_min: 5, break_sync_min: 55 };
+  const nextBreakAt = start + 30 * 60000;
+  const help = explainers(event, { structure: [], breaks: { nextBreakAt }, lateReg: {} }).blinds.body;
+  assert.match(help, /:55/);
+  assert.ok(help.includes(timeOf(nextBreakAt)));
+  assert.doesNotMatch(help, /after every 55/);
+});
+
+test('desktop deadlines include the date only when they cross local midnight', async t => {
+  const vite = await lobbyModules(t);
+  const { deadlineText } = await vite.ssrLoadModule('/src/components/tournaments/TournamentReferenceList.tsx');
+  const event = { start_at: new Date(2027, 0, 3, 23, 50).toISOString(), late_reg: 30 };
+  assert.match(deadlineText(event), /04 Jan.*00:20/);
+  assert.equal(deadlineText({ ...event, late_reg: 5 }), '23:55');
+  assert.equal(deadlineText({ ...event, entry_closes_at: new Date(2027, 0, 3, 23, 58).getTime() }), '23:58');
+});
