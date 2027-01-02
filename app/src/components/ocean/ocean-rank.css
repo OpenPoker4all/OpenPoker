@@ -1,4 +1,4 @@
-/* Ocean rank strip (Fish to Shark by Play Money bet in poker). */
+/* Ocean rank strip (Rookie to Shark by Play Money bet in poker). */
 button.orank {
   display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 14px; padding: 12px 14px;
   border-radius: 14px; border: 1px solid rgba(90, 180, 230, .35); cursor: pointer; text-align: left; color: #fff;

@@ -1,4 +1,4 @@
-// Fish → Shark ladder: ranked by Play Money bet in poker (cash tables), not XP.
+// Rookie → Shark ladder: ranked by Play Money bet in poker (cash tables), not XP.
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,9 +15,9 @@ after(()=>{db.close();fs.rmSync(dataDir,{recursive:true,force:true});});
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('the ladder keeps the eight GGPoker-style ranks and milestones, Fish to Shark', () => {
+test('the ladder keeps the eight GGPoker-style ranks and milestones, Rookie to Shark', () => {
   assert.deepEqual(OCEAN_TIERS.map((t) => [t.name, t.min]), [
-    ['Fish', 0], ['Shrimp', 10_000], ['Crab', 50_000], ['Turtle', 200_000],
+    ['Rookie', 0], ['Shrimp', 10_000], ['Crab', 50_000], ['Turtle', 200_000],
     ['Octopus', 750_000], ['Dolphin', 2_000_000], ['Whale', 5_000_000], ['Shark', 10_000_000],
   ]);
   assert.ok(Object.isFrozen(OCEAN_TIERS));
@@ -25,7 +25,7 @@ test('the ladder keeps the eight GGPoker-style ranks and milestones, Fish to Sha
 
 test('rank, next rank and progress follow Play Money played', () => {
   const fish = oceanRank(8_200);
-  assert.equal(fish.tier.name, 'Fish');
+  assert.equal(fish.tier.name, 'Rookie');
   assert.equal(fish.next?.name, 'Shrimp');
   assert.equal(fish.left, 1_800);
   assert.equal(fish.pct, 82);
@@ -42,8 +42,8 @@ test('rank, next rank and progress follow Play Money played', () => {
   assert.equal(shark.left, 0);
 });
 
-test('bad or missing totals count as a new Fish', () => {
-  for (const v of [undefined, null, -5, NaN]) assert.equal(oceanRank(v).tier.name, 'Fish');
+test('bad or missing totals count as a new Rookie', () => {
+  for (const v of [undefined, null, -5, NaN]) assert.equal(oceanRank(v).tier.name, 'Rookie');
 });
 
 test('only Play Money bet at cash tables counts; organizer chips, tournaments and bots do not', () => {

@@ -41,3 +41,20 @@ export function stepBuyin(t: BuyinLimits, current: number, direction: 1 | -1, ba
 
 /** "NLH Diamond 01" -> "Diamond 01": the row already names the game, and the number must stay readable. */
 export const shortTableName = (name: string) => name.replace(/^(?:NLH|PLO-?[56]?|Short Deck|AoF)\s+(?=\S)/, '');
+
+type StakeRow = { bestSeat: Pick<BuyinLimits, 'min_buyin'> | null; tables: readonly Pick<BuyinLimits, 'min_buyin'>[] };
+
+export function byEntryCost(a: StakeRow, b: StakeRow): number {
+  return Number(!a.bestSeat) - Number(!b.bestSeat)
+    || (a.bestSeat ?? a.tables[0]).min_buyin - (b.bestSeat ?? b.tables[0]).min_buyin;
+}
+
+export function buyinPresets(min: number, max: number, step: number): number[] {
+  const values = [1, 2, 3].map(n => min + step * Math.round((max - min) * n / (4 * step)));
+  return [...new Set([min, ...values.filter(v => v < max), max])];
+}
+
+/** Exact displayed Play amount, including fractional blinds but no abbreviated thousands. */
+export function playUnits(cents: number, locale: string): string {
+  return (cents / 100).toLocaleString(locale, { maximumFractionDigits: 2 });
+}
