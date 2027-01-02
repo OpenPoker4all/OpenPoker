@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('the ladder matches GGPoker: points, GEM multiplier and cashback per rank', () => {
   assert.deepEqual(OCEAN_LADDER.map((t) => [t.name, t.min, t.gems, t.cashback]), [
-    ['Fish', 0, 1.5, 16], ['Shrimp', 10_000, 2, 25], ['Crab', 50_000, 2.5, 30], ['Turtle', 200_000, 3, 40],
+    ['Rookie', 0, 1.5, 16], ['Shrimp', 10_000, 2, 25], ['Crab', 50_000, 2.5, 30], ['Turtle', 200_000, 3, 40],
     ['Octopus', 750_000, 3.5, 50], ['Dolphin', 2_000_000, 4, 60], ['Whale', 5_000_000, 4.5, 70], ['Shark', 10_000_000, 5, 80],
   ]);
   assert.ok(Object.isFrozen(OCEAN_LADDER));
@@ -24,9 +24,9 @@ test('the app and the server use the same ladder', () => {
 });
 
 test('GEMs per hand are the hand\'s Water Points times the player\'s rank multiplier', () => {
-  assert.equal(oceanTierFor(0).name, 'Fish');
+  assert.equal(oceanTierFor(0).name, 'Rookie');
   assert.equal(oceanTierFor(62_500).name, 'Crab');
-  assert.equal(oceanGems(30, 0), 45, 'Fish x1.5');
+  assert.equal(oceanGems(30, 0), 45, 'Rookie x1.5');
   assert.equal(oceanGems(30, 62_500), 75, 'Crab x2.5');
   assert.equal(oceanGems(31, 12_000_000), 155, 'Shark x5');
   assert.equal(oceanGems(0, 62_500), 0);

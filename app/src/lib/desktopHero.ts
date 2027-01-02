@@ -54,7 +54,7 @@ export function desktopHeroSlides({ month, ends, jackpot }: Live): readonly Desk
     },
     {
       key: 'rewards', art: '/assets/ocean/dangg-rewards-banner.webp', fit: 'cover',
-      kicker: 'OpenPlayers Rewards', title: ['Fish to', 'Shark'], sub: 'Climb eight levels and earn more back at every step',
+      kicker: 'OpenPlayers Rewards', title: ['Rookie to', 'Shark'], sub: 'Climb eight levels and earn more back at every step',
       cta: 'See my level', target: { route: '/ocean' },
     },
   ];

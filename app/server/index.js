@@ -101,6 +101,7 @@ import { createPlayerLabels, normalizeNoteColor } from './player-labels.js';
 import { createPlayerNotes } from './player-notes.js';
 import { createPropBets, PropBetError, PROP_BET_RULES } from './prop-bets.js';
 import { lobbyOccupancy } from './lobby-occupancy.js';
+import { tableExitSummary } from './table-exit-summary.js';
 import { checkDeposit, depositedToday, depositLimits, rebuyReference } from './play-money.js';
 import { RELOAD_CEILING, TROPHIES, checkForge, checkReload, checkTrophyBuy, forgeRecipe, reloadRoom, trophyById, trophyFunds } from './trophies.js';
 import { loadTimeBank, saveTimeBank } from './time-bank-store.js';
@@ -2479,10 +2480,24 @@ function sweepReservedLeaves(entry) {
   for (const id of pendingLeaves(table)) leaveAfterHandNow(table, id);
 }
 
+function exitReceipt(table, id, sessionId) {
+  if (!sessionId || table.tournament || table.spin || usesOrganizerChips(table)) return null;
+  const rows = db.prepare('SELECT kind, amount FROM transactions WHERE user_id = ? AND session_id = ?').all(id, sessionId);
+  return tableExitSummary(rows, db.prepare('SELECT balance FROM users WHERE id = ?').get(id)?.balance);
+}
+
 // opts.forfeit: a Rush fast folder whose folded hand is still running leaves it at once.
 function leaveAfterHandNow(table, id, opts = {}) {
-  table.emit({ type: 'left_after_hand', playerId: id });
+  const sessionId = table.seatOf(id)?.player?.sessionId;
   cashOutSeat(table, id, `Left ${table.cfg.name} after the hand`, opts);
+  const exitSummary = exitReceipt(table, id, sessionId);
+  // Never put a wallet balance in the table's public event stream.
+  for (const client of LIVE_TABLES.get(table.cfg.id)?.clients ?? []) {
+    if (client.userId === id && client.readyState === 1) {
+      client.send(JSON.stringify({ type: 'event', event: { type: 'left_after_hand', playerId: id, exitSummary } }));
+    }
+  }
+  broadcastState(table);
   notifyWaitlist(table.cfg.id);
 }
 
@@ -7829,6 +7844,7 @@ wss.on('connection', (ws, req) => {
     }
     if (msg.type === 'leave_table') {
       const entry = LIVE_TABLES.get(msg.tableId);
+      let exitSummary = null;
       if (entry) {
         entry.clients.delete(ws);
         ws.tables.delete(msg.tableId);
@@ -7840,7 +7856,11 @@ wss.on('connection', (ws, req) => {
           if (table.progressiveBounty && !table.tournament.winner) {
             const player = table.seatOf(ws.userId).player;
             Object.assign(player,awayChanges(player,{live:table.handInProgress()}));
-          } else cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
+          } else {
+            const sessionId = table.seatOf(ws.userId).player.sessionId;
+            cashOutSeat(table, ws.userId, `Cash-out ${table.cfg.name}`);
+            if (msg.acknowledge === true) exitSummary = exitReceipt(table, ws.userId, sessionId);
+          }
           notifyWaitlist(msg.tableId);
         } else if (!hadSeat && !hasLiveSocket(entry, ws.userId)) {
           // Leaving the page is not leaving the queue while another tab of the player still shows the table.
@@ -7848,7 +7868,7 @@ wss.on('connection', (ws, req) => {
         }
         broadcastState(table);
       }
-      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId }));
+      if (msg.acknowledge === true) ws.send(JSON.stringify({ type: 'table_left', tableId: msg.tableId, exitSummary }));
       return;
     }
     if (msg.type === 'timebank') {

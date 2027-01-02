@@ -421,7 +421,7 @@
   top: auto;
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   right: 16px;
-  width: 104px;
+  width: min(154px, 42vw);
   height: 48px;
   font-size: 18px;
 }

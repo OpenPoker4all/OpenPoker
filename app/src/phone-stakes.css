@@ -77,3 +77,29 @@
 }
 .deal-invite-cards i + i { margin-left: -10px; transform: rotate(8deg); }
 @media (max-width: 760px) { .deal-invite { max-width: 42vw; padding: 10px 8px; font-size: 13px; } }
+
+@media (max-width: 760px) {
+  .mg-entry { margin: 4px 12px 12px; background: linear-gradient(120deg,#241e15,#100f0e); border: 1px solid #977039; border-radius: 16px; overflow: hidden; }
+  .mg-entry .mg-now { width: 100%; margin: 0; border: 0; border-radius: 0; background: linear-gradient(115deg,#ffe4a1,#d5a74e); color: #201608; box-shadow: none; }
+  .mg-entry .mg-now small { color: #48300b; }
+  .mg-entry .mg-now b { font-size: clamp(18px,5vw,24px); }
+  .mg-wallet { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 14px; color: #d6c9b3; font-size: 12px; }
+  .mg-wallet strong { display: block; color: #fff3d8; font-size: 14px; }
+  .mg-wallet button { background: none; border: 0; color: #ffda82; min-height: 44px; font-size: 13px; font-weight: 700; }
+  .ms-main .ms-stakes small { white-space: normal; overflow-wrap: anywhere; }
+}
+.entry-presets { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 10px; }
+.entry-presets button { flex: 1; background: #1b1814; border: 1px solid #675131; border-radius: 9px; color: #ffe4a3; min-height: 42px; padding: 4px 7px; font-weight: 700; }
+.entry-presets button[aria-pressed=true] { background: #f2cf80; color: #201403; }
+.entry-remaining { text-align: center; font-weight: 700; color: #ffe4a3; font-variant-numeric: tabular-nums; }
+.entry-remaining small { display: block; color: #cdc3b3; font-weight: 400; }
+
+.table-screen .modal.session-receipt { width: min(390px,92vw); border-radius: 18px; border: 1px solid #a87b38; background: linear-gradient(135deg,#221d14,#100f0e 60%); color: #eee5d3; }
+.session-receipt .modal-head { background: transparent; padding: 20px; border-bottom: 1px solid #544229; }
+.session-receipt .modal-head h3 { color: #ffda84; font-size: 19px; }
+.session-receipt .modal-body .between { gap: 12px; padding: 9px 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.session-receipt .modal-body .between:nth-child(3) { border-block: 1px solid #544229; margin: 6px 0; color: #ffdb8d; font-weight: 700; font-size: 18px; }
+.session-receipt .modal-foot button { width: 100%; min-height: 46px; }
+
+.entry-seat summary { color: #ebcc91; padding-block: 12px; cursor: pointer; font-weight: 600; }
+.entry-seat:not([open]) .seat-picker { display: none; }

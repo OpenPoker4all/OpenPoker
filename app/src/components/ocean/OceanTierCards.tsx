@@ -13,12 +13,12 @@ const stateOf = (t: OceanTier, current: OceanTier | null): State => {
 
 const n = (v: number) => v.toLocaleString(appLocale());
 
-/** The Fish-to-Shark ladder as rank cards. Tapping a card opens that rank's conditions. */
+/** The Rookie-to-Shark ladder as rank cards. Tapping a card opens that rank's conditions. */
 export function OceanTierCards({ current = null, points }: { current?: OceanTier | null; points?: number }) {
   const [open, setOpen] = useState<OceanTier | null>(null);
   return (
     <>
-      <ol className="otc" aria-label="Ocean ranks, Fish to Shark">
+      <ol className="otc" aria-label="Ocean ranks, Rookie to Shark">
         {OCEAN_TIERS.map((t) => {
           const state = stateOf(t, current);
           return (

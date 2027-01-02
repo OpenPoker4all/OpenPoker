@@ -2,9 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { LobbyTable } from '../../lib/api';
 import { cashChips } from '../../lib/organizer-chips-api';
 import { groupTables, stakeMoney, tableGroupKey, type TableGroup } from '../../lib/lobbyFilters';
-import { gameTone, maxLabel } from '../../lib/phoneTables';
+import { byEntryCost, gameTone, maxLabel, playUnits } from '../../lib/phoneTables';
 import { appLocale } from '../../lib/appLocale';
-import { playMoney } from '../../lib/tournamentMoney';
 import { GroupCardAction } from '../GroupCardAction';
 import { BrowserSurface } from '../BrowserSurface';
 import { MobileTableRows } from './MobileTableRows';
@@ -31,29 +30,32 @@ export function MobileStakeRows({ tables, allTables, onJoin, onChanged }: Props)
   const [openKey, setOpenKey] = useState<string | null>(null);
   const groups = useMemo(() => {
     const visible = new Set(tables.filter((t) => !t.private).map(tableGroupKey));
-    return groupTables(allTables).filter((g) => visible.has(g.key));
+    return groupTables(allTables).filter((g) => visible.has(g.key)).sort(byEntryCost);
   }, [tables, allTables]);
   const privateTables = tables.filter((t) => t.private);
   return (
     <>
       <div className="mt-list ms-list" role="list">
         {groups.map((g) => {
-          const [first] = g.tables;
-          const bots = g.tables.reduce((n, t) => n + (t.bots || 0), 0);
-          const people = g.players - bots;
+          const first = g.bestSeat ?? g.tables[0];
+          const bots = first.bots || 0;
+          const people = first.players - bots;
+          const free = Math.max(0, first.seats - first.players);
+          const range = first.chip_economy ? cashChips(first.min_buyin)
+            : playUnits(first.min_buyin, appLocale()) + (first.max_buyin === first.min_buyin ? '' : '–' + playUnits(first.max_buyin, appLocale())) + ' Play';
           const open = openKey === g.key;
           return (
             <div key={g.key} role="listitem" className={`ms-item tone-${gameTone(g.game)}` + (open ? ' open' : '')}>
               <div className="ms-row">
                 <button type="button" className="ms-main" aria-expanded={open} onClick={() => setOpenKey(open ? null : g.key)}
-                  aria-label={`${stakesOf(g)}, ${maxLabel(g.seats)}, ${g.tables.length} tables, ${people} players, ${bots} bots`}>
+                  aria-label={`${stakesOf(g)}, ${maxLabel(g.seats)}, buy-in ${range}, ${people} players, ${bots} bots, ${free} open seats. Expand ${g.tables.length} tables`}>
                   <BrowserSurface horizontal />
                   <span className="ms-stakes">
                     <b>{stakesOf(g)}</b>
-                    <small><i className="ms-buyin-label">Buy-in</i> {first.chip_economy ? cashChips(first.min_buyin) : playMoney(first.min_buyin, true)}</small>
+                    <small><i className="ms-buyin-label">Buy-in</i> {range}</small>
                   </span>
                   <span className="ms-meta" aria-hidden="true">
-                    <span>{maxLabel(g.seats)}</span>
+                    <span>{free} open · {maxLabel(g.seats)}</span>
                     <span className="ms-counts">
                       {people > 0 && <em className="ms-people"><NavGlyph name="people" size={15} />{people}</em>}
                       {bots > 0 && <em>{bots === 1 ? '1 bot' : `${bots} bots`}</em>}

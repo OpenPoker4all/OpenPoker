@@ -1,4 +1,4 @@
-// The OpenPlayers Ocean ladder, Fish to Shark, ranked by Water Points: GGPoker's Tide Points with Play Money
+// The OpenPlayers Ocean ladder, Rookie to Shark, ranked by Water Points: GGPoker's Tide Points with Play Money
 // (100 points per 1 Play Money of rake paid, so Shark's 10,000,000 points is 100,000 Play Money of rake).
 
 /**
@@ -11,7 +11,7 @@ export type OceanTier = {
 };
 
 export const OCEAN_TIERS: readonly OceanTier[] = Object.freeze([
-  { name: 'Fish', min: 0, rank: 0, metal: '#c08a54', gems: 1.5, cashback: 16 },
+  { name: 'Rookie', min: 0, rank: 0, metal: '#c08a54', gems: 1.5, cashback: 16 },
   { name: 'Shrimp', min: 10_000, rank: 1, metal: '#e0875e', gems: 2, cashback: 25 },
   { name: 'Crab', min: 50_000, rank: 2, metal: '#c9d0d8', gems: 2.5, cashback: 30 },
   { name: 'Turtle', min: 200_000, rank: 3, metal: '#3fb67f', gems: 3, cashback: 40 },
@@ -44,7 +44,9 @@ export function oceanRank(played: number | null | undefined): OceanRank {
 
 /** The OpenPlayers badge for a rank (original art, docs/original-ocean-art.md). */
 export function rankArt(tier: OceanTier): string {
-  return `/assets/ocean/dangg-rank-${tier.name.toLowerCase()}.webp`;
+  // Keep the existing starter artwork asset while the user-facing rank is Rookie.
+  const assetName = tier.rank === 0 ? 'fish' : tier.name.toLowerCase();
+  return `/assets/ocean/dangg-rank-${assetName}.webp`;
 }
 
 /** OpenPlayers Rewards hero banner. */

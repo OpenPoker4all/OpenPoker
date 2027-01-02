@@ -6,7 +6,7 @@ const freeze = (rows) => Object.freeze(rows.map((r) => Object.freeze(r)));
 
 /** name, Water Points needed, GEM multiplier, approximate cashback % (the GEMs' store value). */
 export const OCEAN_LADDER = freeze([
-  { name: 'Fish', min: 0, gems: 1.5, cashback: 16 },
+  { name: 'Rookie', min: 0, gems: 1.5, cashback: 16 },
   { name: 'Shrimp', min: 10_000, gems: 2, cashback: 25 },
   { name: 'Crab', min: 50_000, gems: 2.5, cashback: 30 },
   { name: 'Turtle', min: 200_000, gems: 3, cashback: 40 },

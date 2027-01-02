@@ -28,7 +28,7 @@ import { MOBILE_GAMES } from '../lib/mobileLobby';
 import { MobileHome } from '../components/mobile/MobileHome';
 import { MobileBackBar, MobileGameList } from '../components/mobile/MobileGameList';
 import { MobileStakeRows } from '../components/mobile/MobileStakeRows';
-import { buyinStep, stepBuyin } from '../lib/phoneTables';
+import { buyinPresets, buyinStep, playUnits, stepBuyin } from '../lib/phoneTables';
 import { quickBuyIn } from '../lib/quickSeat';
 import { MobileShell } from '../components/mobile/MobileShell';
 import { HomeFeed } from '../components/home/HomeFeed';
@@ -368,7 +368,7 @@ export function Lobby() {
   // the buy-in sheet, the same way the desktop right-hand Join button does.
   const coarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
-  const openJoin = (t: LobbyTable) => {
+  const openJoin = (t: LobbyTable, manual = false) => {
     sound.play('click', { volume: .6 });
     setInsuredSpin(false);
     setBuyinTable(t);
@@ -377,7 +377,7 @@ export function Lobby() {
     const amount = Math.max(t.min_buyin, Math.min(t.max_buyin, preferred));
     setBuyin(amount);
     setSeat(null);
-    if (!canInsureSpin(t) && localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
+    if (!manual && !canInsureSpin(t) && localStorage.getItem('ggpoker.autoBuyin') === '1' && user && user.balance >= amount) {
       if (localStorage.getItem('ggpoker.newWindowTables') === '1') {
         window.open(`${location.origin}/#/table/${t.id}?buyin=${amount}`, '_blank', 'width=1200,height=961');
       } else {
@@ -390,7 +390,7 @@ export function Lobby() {
   /** Phone Play now: straight to a chair, unless the buy-in is a real part of the balance. */
   const playNow = (t: LobbyTable) => {
     const amount = user ? quickBuyIn(t, user.balance) : null;
-    if (amount === null) { openJoin(t); return; }
+    if (amount === null) { openJoin(t, true); return; }
     sound.play('click', { volume: .6 });
     setOpeningTable(t.id);
     navigate(`/table/${t.id}?buyin=${amount}`);
@@ -584,7 +584,7 @@ export function Lobby() {
           onTarget={(target) => ('tab' in target ? pickGame(target.tab) : openHomeTarget(target))}
         />
       )}
-      {phoneView === 'games' && <MobileShell showBrand><MobileGameList tables={data?.tables || []} onPick={pickGame} onPlayNow={playNow} /></MobileShell>}
+      {phoneView === 'games' && <MobileShell showBrand><MobileGameList tables={data?.tables || []} onPick={pickGame} onPlayNow={playNow} onChoose={t => openJoin(t, true)} /></MobileShell>}
       {phoneView === 'tables' && <MobileBackBar title={phoneGameTitle} onBack={() => navigate('/?play=1')} />}
       {(!phoneView || phoneView === 'tables') && <div className={'lobby-content' + (gameTab === 'home' ? ' is-home' : '')}>
         <aside className="lobby-left" aria-label="Poker navigation">
@@ -802,15 +802,15 @@ export function Lobby() {
                 <span className="muted">Table type</span>
                 <b>{GAME_LABEL[buyinTable.game]} · {buyinTable.seats}-max</b>
               </div>
-              <div className="field">
-                <label>Preferred seat</label>
+              <details className="field entry-seat">
+                <summary>Preferred seat · {seat == null ? 'Any' : seat + 1}</summary>
                 <div className="seat-picker">
                   <button className={'seat-pick' + (seat == null ? ' on' : '')} onClick={() => setSeat(null)}>Any</button>
                   {Array.from({ length: buyinTable.seats }).map((_, i) => (
                     <button key={i} className={'seat-pick' + (seat === i ? ' on' : '')} onClick={() => setSeat(i)}>{i + 1}</button>
                   ))}
                 </div>
-              </div>
+              </details>
               {canInsureSpin(buyinTable) ? <div className="field">
                 <p>Spin entry: <b>{spinChips(buyin)}</b></p>
                 <label className="field-check"><input type="checkbox" checked={insuredSpin} onChange={e => setInsuredSpin(e.target.checked)} /> Add Spin insurance · {spinChips(buyin)}</label>
@@ -836,18 +836,24 @@ export function Lobby() {
                 </span>
                 <span className="muted">Max {tableAmount(buyinTable, buyinTable.max_buyin)}</span>
               </div>
-              <div className="row" style={{ marginTop: 10 }}>
-                {[0.25, 0.5, 0.75, 1].map((f) => (
-                  <button key={f} className="btn btn-ghost btn-sm" onClick={() => { const amount = buyinTable.min_buyin + (buyinTable.max_buyin - buyinTable.min_buyin) * f; setBuyin(buyinTable.chip_economy ? Math.round(amount) : Math.round(amount / 100) * 100); }}>
-                    {Math.round(f * 100)}%
+              <div className="entry-presets">
+                {buyinPresets(buyinTable.min_buyin, Math.max(buyinTable.min_buyin, Math.min(buyinTable.max_buyin,
+                  buyinTable.chip_economy ? buyinTable.organizer_balance ?? buyinTable.max_buyin : user?.balance ?? 0)),
+                  buyinTable.chip_economy ? 1 : buyinStep(buyinTable)).map(amount => (
+                  <button type="button" key={amount} aria-pressed={amount === buyin} onClick={() => setBuyin(amount)}>
+                    {buyinTable.chip_economy ? amount.toLocaleString(appLocale()) : playUnits(amount, appLocale())}
                   </button>
                 ))}
-              </div></>}
+              </div>
+              {!buyinTable.chip_economy && user && <div className="entry-remaining" aria-live="polite">
+                {user.balance >= buyin ? <>{playMoney(user.balance - buyin)} Play left in wallet</> : 'Not enough Play Money'}
+                <small>Free Play Money · no cash value</small>
+              </div>}</>}
             </div>
             <div className="modal-foot">
               <button className="btn btn-dark" onClick={() => setBuyinTable(null)}>Cancel</button>
               <button className="btn btn-dark buyin-newwin" onClick={() => confirmJoin(true)}>New window</button>
-              <button className="btn btn-red" onClick={() => confirmJoin()}>Take a seat · {tableAmount(buyinTable, buyin * (canInsureSpin(buyinTable) && insuredSpin ? 2 : 1))}</button>
+              <button className="btn btn-red" onClick={() => confirmJoin()}>Take a seat · {tableAmount(buyinTable, buyin * (canInsureSpin(buyinTable) && insuredSpin ? 2 : 1))}{!buyinTable.chip_economy && !canInsureSpin(buyinTable) && ' Play'}</button>
             </div>
           </div>
         </div>
