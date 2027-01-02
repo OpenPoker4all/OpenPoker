@@ -488,3 +488,52 @@ test('an entry bonus that paid a returned setup fee can still be taken back', ()
   assert.equal(inside(() => b.reverseHouse({ organizerId: 2, orderId: 'order-1' })), 100);
   assert.equal(b.account(2).balance_cents, 1000, 'only the organizer\'s own money is left');
 });
+
+for (const refundFirst of [true, false]) test(`a refunded entry keeps no credit when its tournament is cancelled ${refundFirst ? 'after' : 'before'} the refund`, () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  f.db.exec('CREATE TABLE club_entry_orders(id TEXT PRIMARY KEY,reference TEXT); CREATE TABLE club_entry_refunds(order_id TEXT PRIMARY KEY)');
+  fund(b, 1000, 'order-funds'); grantOrganizer(f);
+  const inside = (work) => { f.db.exec('BEGIN'); const result = work(); f.db.exec('COMMIT'); return result; };
+  const enter = (id, playerId) => inside(() => {
+    f.db.prepare('INSERT INTO club_entry_orders VALUES (?,?)').run(id, `club-entry:${id}`);
+    b.grantEntryFeeCredit({ organizerId: 2, reference: `club-entry:${id}`, amountCents: 64 });
+    b.grantHouse({ organizerId: 2, playerId, orderId: id, platformShareCents: 100 });
+  });
+  const refundEntry = (id) => inside(() => {
+    b.reverseEntryFeeCredit({ organizerId: 2, reference: `club-entry:${id}`, amountCents: 64 });
+    b.reverseHouse({ organizerId: 2, orderId: id });
+    f.db.prepare('INSERT INTO club_entry_refunds VALUES (?)').run(id);
+  });
+  const setup = (id) => b.setup({ userId: 2, kind: 'tournament', resourceId: id, idempotencyKey: id, create: () => ({ id }) });
+  const cancel = (id) => b.refundTournamentSetup({ userId: 2, tournamentId: id });
+  const held = () => [b.account(2).balance_cents, b.account(2).fee_credit_cents];
+  enter('order-1', 3); enter('order-2', 1);
+  setup('evt');
+  const steps = [() => refundEntry('order-1'), () => cancel('evt')];
+  for (const step of refundFirst ? steps : steps.reverse()) step();
+  assert.deepEqual(held(), [1100, 64], "only the other entry's credits are left");
+  assert.equal(cancel('evt'), 0);
+  assert.deepEqual(held(), [1100, 64], 'cancelling again takes and returns nothing');
+  assert.equal(serviceOnlyCents(f.db, 2), 100);
+  setup('evt-2');
+  assert.equal(cancel('evt-2'), 500, 'a later event returns its whole fee');
+  assert.deepEqual(held(), [1100, 64]);
+  refundEntry('order-2');
+  assert.deepEqual(held(), [1000, 0], "only the organizer's own money is left");
+});
+
+test('a refunded entry whose credits paid for a table takes nothing from a later entry', () => {
+  const f = fixture(), b = createOrganizerBilling({ db: f.db, now: f.now, mode: 'enforce' });
+  f.db.exec('CREATE TABLE club_entry_orders(id TEXT PRIMARY KEY,reference TEXT); CREATE TABLE club_entry_refunds(order_id TEXT PRIMARY KEY)');
+  fund(b, 2000, 'used-funds'); grantOrganizer(f);
+  const inside = (work) => { f.db.exec('BEGIN'); work(); f.db.exec('COMMIT'); };
+  const setup = (id, kind) => b.setup({ userId: 2, kind, resourceId: id, idempotencyKey: id, create: () => ({ id }) });
+  inside(() => b.grantHouse({ organizerId: 2, playerId: 3, orderId: 'old', platformShareCents: 100 }));
+  setup('table', 'cash');
+  inside(() => { b.reverseHouse({ organizerId: 2, orderId: 'old' }); f.db.exec("INSERT INTO club_entry_refunds VALUES ('old')"); });
+  inside(() => b.grantHouse({ organizerId: 2, playerId: 1, orderId: 'new', platformShareCents: 100 }));
+  const before = b.account(2).balance_cents;
+  setup('evt', 'tournament');
+  assert.equal(b.refundTournamentSetup({ userId: 2, tournamentId: 'evt' }), 500);
+  assert.equal(b.account(2).balance_cents, before);
+});

@@ -31,12 +31,12 @@ function fixture(tick = 1) {
     json: (_res, status, data) => { reply = { status, data }; }, requireAdmin: () => ({ id: 1, login: 'admin' }), readBody: async req => req.body });
   let n = 0;
   const f = { db, now, billing, clubs, ledger, wait: (ms = 3600000) => { time += ms; },
-    pay({ excessCents = 0, fee = 500 } = {}) {
+    pay({ excessCents = 0, fee = 500, player = 3 } = {}) {
       f.wait();
       const id = ++n, free = excessCents > 0;
       if (free) db.exec('UPDATE organizer_club_profiles SET entry_fee_cents=0');
       const cents = free ? 100 : fee;
-      const order = ledger.create({ organizerId: 2, userId: 3, quotedFeeCents: cents, checkoutCents: cents + excessCents, paymentLinkId: `link-${id}`, idempotencyKey: `key-${id}`,
+      const order = ledger.create({ organizerId: 2, userId: player, quotedFeeCents: cents, checkoutCents: cents + excessCents, paymentLinkId: `link-${id}`, idempotencyKey: `key-${id}`,
         ...(free ? { freeClubMembership: true, expectedNetwork: 'polygon', expectedToken: 'USDC' } : {}) });
       ledger.settle({ orderId: order.id, providerOrderId: `pay-${id}`, transactionId: `0xpayment-${id}`, network: 'bnb', token: 'USDT', amountBaseUnits: String(BigInt(cents + excessCents) * 10n ** 16n), paidAt: order.createdAt, excessCents });
       return order;
@@ -89,6 +89,138 @@ test('fee credit the organizer already used stays used and is reported', async (
   f.db.prepare("INSERT INTO organizer_fee_credit_movements VALUES('spent',2,?)").run(-(credit - 10));
   const { refund } = (await f.refund(order)).data;
   assert.equal(refund.fee_credit_reversed_cents, 10); assert.equal(refund.fee_credit_spent_cents, credit - 10); assert.equal(f.feeCredit(), 0);
+});
+
+// `before` is how many tournaments were cancelled before the entry was refunded; the rest are cancelled after it.
+for (const { fee, credit, events } of [{ fee: 500, credit: 320, events: 1 }, { fee: 1000, credit: 640, events: 1 }, { fee: 10000, credit: 6400, events: 3 }])
+  for (let before = 0; before <= events; before++) test(`a refunded $${fee / 100} entry leaves no credit behind: ${before} of ${events} cancelled before the refund, the rest after`, async () => {
+    const f = fixture();
+    f.billing.credit({ userId: 2, amountCents: 3000, reference: 'own-money', actor: 1 });
+    f.db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=?').run(fee);
+    const held = () => { const a = f.billing.account(2); return [a.balance_cents, a.fee_credit_cents]; };
+    const order = f.pay({ fee });
+    assert.deepEqual(held(), [3100, credit], 'the first entry adds a $1 bonus and its fee credit');
+    const ids = Array.from({ length: events }, (_, i) => `evt-${i}`);
+    for (const id of ids) f.billing.setup({ userId: 2, kind: 'tournament', resourceId: id, idempotencyKey: id, create: () => ({ id }) });
+    const cancel = id => f.billing.refundTournamentSetup({ userId: 2, tournamentId: id });
+    const refund = async () => { const { status, data } = await f.refund(order, { amountCents: fee }); assert.equal(status, 200, JSON.stringify(data)); };
+    for (const id of ids.slice(0, before)) { cancel(id); assert.equal(cancel(id), 0); }
+    await refund(); await refund();
+    for (const id of ids.slice(before)) { cancel(id); assert.equal(cancel(id), 0); }
+    assert.deepEqual(held(), [3000, 0], "only the organizer's own money is left");
+    await refund();
+    for (const id of ids) assert.equal(cancel(id), 0);
+    assert.deepEqual(held(), [3000, 0], 'repeating every step changes nothing');
+  });
+
+// A club with its own money, any number of entries (each from a new player), tournaments and table hours.
+// Refunds and cancellations are sent twice: the second one must change nothing.
+function club(own) {
+  const f = fixture(), entries = [], live = new Map(); let n = 0, hours = 0;
+  f.billing.credit({ userId: 2, amountCents: own, reference: 'own-money', actor: 1 });
+  const c = {
+    entries, live,
+    held: () => { const a = f.billing.account(2); return { money: a.balance_cents, fees: a.fee_credit_cents }; },
+    enter(fee = 500) {
+      const player = 100 + entries.length;
+      f.db.prepare('INSERT INTO users(id,login,nick) VALUES(?,?,?)').run(player, `p${player}`, `P${player}`);
+      f.db.prepare('UPDATE organizer_club_profiles SET entry_fee_cents=?').run(fee);
+      const before = c.held(), order = f.pay({ fee, player }), after = c.held();
+      return entries.push({ order, fee, bonus: after.money - before.money, credit: after.fees - before.fees, refunded: false }) - 1;
+    },
+    create() { const id = `evt-${++n}`; f.billing.setup({ userId: 2, kind: 'tournament', resourceId: id, idempotencyKey: id, create: () => ({ id }) }); live.set(id, 500); return id; },
+    playHour() { f.billing.startCash({ userId: 2, tableId: `table-${++n}`, idempotencyKey: `hour-${n}` }); hours += 500; },
+    async refund(i) {
+      const entry = entries[i], body = { amountCents: entry.fee, reference: `0xrefund-of-${i}` };
+      assert.equal((await f.refund(entry.order, body)).status, 200); entry.refunded = true;
+      const held = c.held(); assert.equal((await f.refund(entry.order, body)).data.refund.replayed, true); assert.deepEqual(c.held(), held);
+    },
+    cancel(id) {
+      f.billing.refundTournamentSetup({ userId: 2, tournamentId: id }); live.delete(id);
+      const held = c.held(); assert.equal(f.billing.refundTournamentSetup({ userId: 2, tournamentId: id }), 0); assert.deepEqual(c.held(), held);
+    },
+    kept: () => entries.filter(e => !e.refunded).reduce((sum, e) => ({ money: sum.money + e.bonus, fees: sum.fees + e.credit }), { money: own, fees: 0 }),
+    // What is theirs whatever happens: own money and the credits of entries that stand, less the fees not returned.
+    check() { const { money, fees } = c.held(), kept = c.kept(); assert.ok(money + fees >= kept.money + kept.fees - hours - 500 * live.size, 'the organizer never loses credits of their own'); },
+  };
+  return c;
+}
+const orders = list => list.length < 2 ? [list] : list.flatMap((x, i) => orders(list.toSpliced(i, 1)).map(rest => [x, ...rest]));
+
+test('two refunded entries behind one cancelled tournament leave only own money, in every order', async () => {
+  for (const order of orders(['a', 'b', 'cancel'])) {
+    const c = club(3000); c.enter(); c.enter(); const id = c.create();
+    for (const step of order) { step === 'cancel' ? c.cancel(id) : await c.refund(step === 'a' ? 0 : 1); c.check(); }
+    assert.deepEqual(c.held(), { money: 3000, fees: 0 }, order.join(', '));
+  }
+});
+
+test('five refunded entries behind three cancelled tournaments leave only own money, in the order paid and the reverse', async () => {
+  for (const list of [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0]]) for (const first of ['refunds', 'cancellations']) {
+    const c = club(3000); for (let i = 0; i < 5; i++) c.enter(); const ids = [c.create(), c.create(), c.create()];
+    if (first === 'cancellations') ids.forEach(c.cancel);
+    for (const i of list) await c.refund(i);
+    if (first === 'refunds') ids.forEach(c.cancel);
+    assert.deepEqual(c.held(), { money: 3000, fees: 0 });
+  }
+});
+
+test('two refunded $100 entries behind twenty cancelled tournaments leave only own money, whichever is refunded first', async () => {
+  for (const list of [[0, 1], [1, 0]]) for (const first of ['refunds', 'cancellations']) {
+    const c = club(3000); c.enter(10000); c.enter(10000); const ids = Array.from({ length: 20 }, c.create);
+    if (first === 'cancellations') ids.forEach(c.cancel);
+    for (const i of list) { await c.refund(i); c.check(); }
+    if (first === 'refunds') ids.forEach(c.cancel);
+    assert.deepEqual(c.held(), { money: 3000, fees: 0 });
+  }
+});
+
+test('an entry that was not refunded keeps its credit, though it paid part of the fee', async () => {
+  for (const refunded of [0, 1]) for (const cancelFirst of [false, true]) {
+    const c = club(3000); c.enter(); c.enter(); const id = c.create();
+    if (cancelFirst) c.cancel(id);
+    await c.refund(refunded); c.check();
+    if (!cancelFirst) c.cancel(id);
+    assert.deepEqual(c.held(), { money: 3100, fees: 320 });
+  }
+});
+
+test('credit used on a table stays used and is not taken from another entry', async () => {
+  const c = club(3000); c.enter(); c.playHour(); c.enter(); const id = c.create(), { money } = c.held();
+  await c.refund(0); assert.equal(c.held().money, money); c.cancel(id); c.check();
+  assert.equal(c.held().fees, 320, "the second entry's credit came back in full");
+});
+
+test('random entries, tournaments, refunds and cancellations always settle to what the organizer is due', async () => {
+  let seed = 627; const random = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (let round = 0; round < 150; round++) {
+    const c = club(20000), steps = [];
+    for (let i = 0; i < 24; i++) {
+      const open = c.entries.flatMap((e, k) => e.refunded ? [] : [k]), pick = random(5), ids = [...c.live.keys()]; steps.push(pick);
+      if (pick === 0) c.enter([500, 1000, 2500][random(3)]);
+      else if (pick <= 2 && c.live.size < 8) c.create();
+      else if (pick === 3 && open.length) await c.refund(open[random(open.length)]);
+      else if (pick === 4 && ids.length) c.cancel(ids[random(ids.length)]);
+      c.check();
+    }
+    if (round % 2) for (const [i, e] of c.entries.entries()) if (!e.refunded) await c.refund(i);
+    while (c.live.size) c.cancel([...c.live.keys()][random(c.live.size)]);
+    assert.deepEqual(c.held(), c.kept(), `round ${round}: ${steps}`);
+    if (round % 2) assert.deepEqual(c.held(), { money: 20000, fees: 0 });
+  }
+});
+
+test('with table hours in between, the order of refunds and cancellations does not matter', async () => {
+  let seed = 41; const random = n => (seed = (seed * 48271) % 2147483647) % n;
+  const shuffle = list => list.map(x => [random(1e6), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+  for (let round = 0; round < 25; round++) {
+    const plan = Array.from({ length: 10 }, () => random(3)), refunds = [0, 1, 2, 3].filter(() => random(3)); let expected;
+    for (let order = 0; order < 4; order++) {
+      const c = club(20000); for (const step of plan) step === 0 ? c.enter() : step === 1 ? c.create() : c.playHour();
+      for (const step of shuffle([...refunds.filter(i => i < c.entries.length), ...c.live.keys()])) { typeof step === 'number' ? await c.refund(step) : c.cancel(step); c.check(); }
+      expected ??= c.held(); assert.deepEqual(c.held(), expected, `round ${round}`);
+    }
+  }
 });
 
 test('an unused coupon is refunded and voided, a used part is not due', async () => {
