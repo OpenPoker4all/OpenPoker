@@ -33,6 +33,24 @@ try {
         || el.getBoundingClientRect().right > innerWidth + 1).map(el => [el.className, el.scrollWidth, el.clientWidth]));
       assert.deepEqual(overflow, [], width + 'px overflow ' + JSON.stringify(overflow));
     };
+    // Hold yesterday's response while the UTC timer reloads today's unclaimed gift.
+    let delayedGift;
+    if (width === 320) {
+      await page.evaluateOnNewDocument(() => {
+        const schedule = window.setTimeout.bind(window);
+        window.setTimeout = (fn, ms, ...args) => {
+          const untilReset = 86400000 - Date.now() % 86400000;
+          if (Math.abs(ms - untilReset) < 20) window.runRewardReset = fn;
+          return schedule(fn, ms, ...args);
+        };
+      });
+      await page.setRequestInterception(true);
+      page.on('request', request => {
+        if (!delayedGift && request.url().endsWith('/api/rewards/daily') && request.method() === 'POST') {
+          delayedGift = request;
+        } else void request.continue();
+      });
+    }
     await open('missions');
     await page.waitForSelector('.pmx-grid-2 .pmx-card');
     const skip = await page.$('.ls-skip');
@@ -40,6 +58,15 @@ try {
     await page.waitForSelector('.ls', { hidden: true });
     if (width === 320) {
       await page.waitForSelector('.pmx-gift:enabled');
+      await page.click('.pmx-gift');
+      await page.waitForFunction(() => document.querySelector('.pmx-gift').innerText.includes('Opening'));
+      const reset = page.waitForResponse(r => r.url().endsWith('/api/rewards/daily') && r.request().method() === 'GET');
+      await page.evaluate(() => window.runRewardReset());
+      await reset;
+      await page.waitForSelector('.pmx-grid-2 .pmx-card');
+      await delayedGift.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ amount: 500 }) });
+      await page.waitForFunction(() => !document.querySelector('.pmx-gift').innerText.includes('Opening'));
+      await page.waitForSelector('.pmx-gift:enabled', { timeout: 3000 });
       await page.click('.pmx-gift');
       await page.waitForFunction(() => document.querySelector('.pmx-gift').innerText.includes('Claimed'));
       await page.waitForSelector('.pmx-grid-2 .pmx-card:first-child .pmx-btn:not(.pmx-ghost)');

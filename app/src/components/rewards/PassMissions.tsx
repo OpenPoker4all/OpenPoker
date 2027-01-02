@@ -1,7 +1,7 @@
 import { nextUtcMidnight } from '../../lib/forYou';
 import { sliceCenter, wheelStop } from '../../lib/rewardWheel';
 import { localMinute } from '../../lib/serverTime';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { sound } from '../../lib/sound';
@@ -42,6 +42,7 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [tx, setTx] = useState<Tx[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
+  const generation = useRef(0);
   const [revision, setRevision] = useState(0);
   const [daily, setDaily] = useState<Daily | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -70,7 +71,7 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
       .catch(() => { if (live) setLoadFailed(true); });
     const now = Date.now();
     const nextDay = setTimeout(() => setRevision(r => r + 1), nextUtcMidnight(now) - now);
-    return () => { live = false; clearTimeout(nextDay); };
+    return () => { live = false; generation.current++; clearTimeout(nextDay); };
   }, [user?.id, revision]);
 
   useEffect(() => {
@@ -83,43 +84,59 @@ export function PassMissions({ initialTab }: { initialTab?: string }) {
     return () => { live = false; };
   }, [tab, user?.id, revision, claiming, spinning, claimingMission]);
 
+  // The account or UTC day may have changed while a claim was in flight.
+  // Read the new period from the server instead of applying an older result to it.
+  const staleClaim = (started: number) => {
+    if (started === generation.current) return false;
+    setRevision(r => r + 1);
+    void refreshUser();
+    return true;
+  };
+
   const claimDaily = async () => {
     if (!daily || daily.claimed || claiming) return;
+    const started = generation.current;
     setClaiming(true);
     try {
       const res = await api.claimDaily();
+      if (staleClaim(started)) return;
       sound.play('mission');
       setDaily(current => current && ({ ...current, claimed: true, amount: res.amount }));
       await refreshUser();
-    } catch (e: any) { toast({ kind: 'error', title: 'Daily freebie', body: e.message }); } finally { setClaiming(false); }
+    } catch (e: any) { if (!staleClaim(started)) toast({ kind: 'error', title: 'Daily freebie', body: e.message }); } finally { setClaiming(false); }
   };
 
   const claim = async (m: Mission) => {
     if (claimingMission || !ready(m)) return;
+    const started = generation.current;
     setClaimingMission(true);
     try {
       await api.claimMission(m.id);
+      if (staleClaim(started)) return;
       sound.play('mission');
       setClaimedMission(m);
       setMissions(rows => rows.map(row => row.id === m.id ? { ...row, claimed: true } : row));
       await refreshUser();
-    } catch (e: any) { toast({ kind: 'error', title: 'Cannot claim', body: e.message }); }
+    } catch (e: any) { if (!staleClaim(started)) toast({ kind: 'error', title: 'Cannot claim', body: e.message }); }
     finally { setClaimingMission(false); }
   };
 
   const doSpin = async () => {
     if (spinning || !daily?.wheel || daily.wheel.claimed) return;
+    const started = generation.current;
     setSpinning(true);
     try {
       const res = await api.spin();
+      if (staleClaim(started)) return;
       setDaily(current => current && ({ ...current, wheel: { ...current.wheel, claimed: true, amount: res.amount } }));
       setSpin(6 * 360 + wheelStop(res.index, daily.wheel.prizes.length));
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         await new Promise((r) => setTimeout(r, SPIN_MS));
       }
+      if (staleClaim(started)) return;
       sound.play(res.amount ? 'win' : 'fold');
       if (res.amount) await refreshUser();
-    } catch (e: any) { toast({ kind: 'error', title: 'Spin failed', body: e.message }); } finally { setSpinning(false); }
+    } catch (e: any) { if (!staleClaim(started)) toast({ kind: 'error', title: 'Spin failed', body: e.message }); } finally { setSpinning(false); }
   };
 
   const xp = user?.xp ?? 0;
